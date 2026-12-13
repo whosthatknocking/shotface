@@ -8,6 +8,14 @@ The unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#blue
 
 [Strumento](https://github.com/felixrieseberg/strumento) is an MIT-licensed Core2 alternative with a [browser installer](https://felixrieseberg.github.io/strumento/), analog temperature dial and settings controls. It uses Wi-Fi and a La Marzocco account. Its author reports testing the Linea Mini and expects Micra compatibility. Shotface focuses on display-only use, direct local timing and a clock in standby. The Core2 hardware leaves both software options open. Installing a different firmware replaces the current application.
 
+## Micra pairing findings
+
+On December 13, 2026, a Mac discovered and connected to a Wi-Fi-connected Linea Micra with gateway 7.5.6 and main board 1.17. Repeated direct pairing attempts returned an empty value, including one immediately after the paddle sequence. No pairing was saved. A separate account attempt failed before we could confirm whether the account supplied a Bluetooth key. The shot counter and temperatures remain untested on this machine.
+
+The [pylamarzocco 2.6.0 guide](https://pypi.org/project/pylamarzocco/2.6.0/#obtaining-the-bluetooth-token) describes reading a key in pairing mode. Both [the computer](../shotface.py) and [the ESP32](../firmware/src/main.cpp) rely on that read for direct pairing. In August 2026, [Apollo2's maintainer reported removing the same approach](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5398613072) after finding that a Micra required a pairing exchange. The [owner later confirmed successful ESP32 pairing](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5738528944) with Apollo2's revised setup. Their firmware version was unspecified. This makes a limitation of the direct read plausible. It does not establish that gateway 7.5.6 introduced the problem.
+
+[La Marzocco's Local Mode](https://home.lamarzoccousa.com/?p=365335) allows the official app to reconnect over Bluetooth when Wi-Fi drops. It does not establish that a separate display can pair. Keep existing Wi-Fi and app settings intact. If direct pairing returns an empty value, the next check is [account setup on a computer](pi.md#optional-account-setup) with a supported login, followed by `probe` and a normal shot. A successful computer check still leaves ESP32 setup unverified. The board has no account setup path.
+
 ## Bench checklist
 
 These checks remain open. Use a normal coffee routine. Record observed results without serial numbers, addresses, credentials or raw packets.

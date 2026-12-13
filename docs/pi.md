@@ -22,7 +22,7 @@ Alternatively use `python3 -m venv .venv` followed by `.venv/bin/python -m pip i
 
 When prompted by the pairing command, use the **Linea Micra** section of [La Marzocco’s Bluetooth guide](https://www.lamarzocco.com/it/en/app/support/bluetooth-connection-setup/). The client reads the pairing value locally in pairing mode and checks the connection. It saves the verified machine under `.local/machine.json` with owner-only file permissions. This file is unencrypted and ignored by Git. Keep it private. To forget the pairing, stop the service and remove only that local file. Pair independently on the final host.
 
-If the Micra returns no pairing key, try [optional account setup](#optional-account-setup) below. Discovery alone does not prove the machine can pair.
+If the Micra returns no pairing key, see the [Micra pairing findings](validation.md#micra-pairing-findings) and try [optional account setup](#optional-account-setup) with a supported login. Repeating the paddle sequence did not resolve an empty response on the tested machine.
 
 The probe checks the subscription and exits. Run **serve** and open [the live panel](http://127.0.0.1:8743/) to verify [a normal shot and standby](validation.md). A successful probe alone does not measure latency. Ctrl-C releases the connection. The server binds only to loopback. Its only routes serve the UI and read-only server-sent events. Monitoring uses Bluetooth and needs no internet connection.
 
