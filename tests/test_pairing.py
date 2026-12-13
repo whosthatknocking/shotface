@@ -1,0 +1,96 @@
+"""Offline pairing tests using fictitious account and Bluetooth data."""
+import io
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from pylamarzocco.models import Thing
+
+import shotface as sf
+
+
+class PairingTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.device = SimpleNamespace(name="MICRA_MR123456", address="test-device")
+        self.config = Path(self.enterContext(TemporaryDirectory(dir="."))) / "machine.json"
+        self.enterContext(patch.object(sf, "CONFIG", self.config))
+        self.enterContext(patch.object(sf, "select_device", return_value=self.device))
+        self.client = self.enterContext(patch.object(sf, "Client", return_value=AsyncMock()))
+        self.client.read_token = AsyncMock(return_value="local-key\x00")
+        self.cloud = self.enterContext(patch.object(sf, "LaMarzoccoCloudClient", return_value=AsyncMock()))
+        self.cloud.return_value.list_things.return_value = [
+            Thing(serial_number="MR000000", ble_auth_token="other-key"),
+            Thing(serial_number="mr123456", ble_auth_token="test-key"),
+        ]
+        self.enterContext(patch("builtins.input", return_value="test@example.invalid"))
+        self.password = self.enterContext(patch.object(sf.getpass, "getpass", return_value="test-password"))
+        self.tty = self.enterContext(patch("sys.stdin.isatty", return_value=True))
+        self.output = self.enterContext(patch("sys.stdout", new_callable=io.StringIO))
+        self.enterContext(patch.object(self.output, "isatty", return_value=True))
+
+    async def test_account_matches_only_selected_machine(self):
+        await sf.pair(self.device.address, account=True)
+        self.cloud.return_value.async_register_client.assert_awaited_once()
+        self.client.read_token.assert_not_awaited()
+        self.client.assert_called_once_with(self.device, "test-key")
+        self.client.return_value.get_machine_mode.assert_awaited_once()
+        self.client.return_value.disconnect.assert_awaited_once()
+        self.assertEqual(json.loads(self.config.read_text()),
+                         {"address": self.device.address, "token": "test-key"})
+        self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
+        for private in ("test-password", "test-key", "example.invalid", "other-key"):
+            self.assertNotIn(private, self.output.getvalue())
+
+    async def test_unmatched_duplicate_and_empty_keys(self):
+        appropriate = Thing(serial_number="MR123456", ble_auth_token="test-key")
+        for records in ([], [appropriate, appropriate], [Thing(serial_number="MR123456")]):
+            self.cloud.return_value.list_things.return_value = records
+            with self.assertRaises(sf.PairingError):
+                await sf.pair(self.device.address, account=True)
+        self.client.assert_not_called()
+        self.assertFalse(self.config.exists())
+
+    async def test_verification_failure_preserves_pairing(self):
+        self.config.write_text("original")
+        self.client.return_value.get_machine_mode.side_effect = sf.BluetoothAuthenticationFailed()
+        with self.assertRaises(sf.PairingError):
+            await sf.pair(self.device.address, account=True)
+        self.client.return_value.disconnect.assert_awaited_once()
+        self.assertEqual(self.config.read_text(), "original")
+
+    async def test_sign_in_requires_private_input(self):
+        self.tty.return_value = False
+        with self.assertRaises(sf.PairingError):
+            await sf.pair(self.device.address, account=True)
+        self.password.assert_not_called()
+        self.cloud.assert_not_called()
+
+    async def test_account_errors_are_redacted(self):
+        self.cloud.return_value.async_get_access_token.side_effect = sf.AuthFail("sensitive")
+        with self.assertRaisesRegex(sf.PairingError, "Account sign-in was rejected") as context:
+            await sf.pair(self.device.address, account=True)
+        self.assertNotIn("sensitive", str(context.exception))
+        self.cloud.return_value.list_things.assert_not_awaited()
+        self.client.assert_not_called()
+
+    async def test_registration_failure_is_distinct(self):
+        self.cloud.return_value.async_register_client.side_effect = TimeoutError("sensitive")
+        with self.assertRaisesRegex(sf.PairingError, "Client registration failed") as context:
+            await sf.pair(self.device.address, account=True)
+        self.assertNotIn("sensitive", str(context.exception))
+        self.cloud.return_value.async_get_access_token.assert_not_awaited()
+        self.client.assert_not_called()
+
+    async def test_bluetooth_only_and_empty_response(self):
+        self.client.read_token.return_value = "\x00"
+        with self.assertRaisesRegex(sf.PairingError, "--account"):
+            await sf.pair(self.device.address)
+        self.assertFalse(self.config.exists())
+        self.client.read_token.return_value = "local-key\x00"
+        await sf.pair(self.device.address)
+        self.assertEqual(json.loads(self.config.read_text())["token"], "local-key")
+        self.password.assert_not_called()
+        self.cloud.assert_not_called()

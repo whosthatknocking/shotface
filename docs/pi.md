@@ -22,9 +22,27 @@ Alternatively use `python3 -m venv .venv` followed by `.venv/bin/python -m pip i
 
 When prompted by the pairing command, use the **Linea Micra** section of [La Marzocco’s Bluetooth guide](https://www.lamarzocco.com/it/en/app/support/bluetooth-connection-setup/). The client reads the pairing value locally in pairing mode and checks the connection. It saves the verified machine under `.local/machine.json` with owner-only file permissions. This file is unencrypted and ignored by Git. Keep it private. To forget the pairing, stop the service and remove only that local file. Pair independently on the final host.
 
-The probe checks the subscription and exits. Run **serve** and open [the live panel](http://127.0.0.1:8743/) to verify [a normal shot and standby](validation.md). A successful probe alone does not measure latency. Ctrl-C releases the connection. The server binds only to loopback. Its only routes serve the UI and read-only server-sent events. No cloud login is required.
+If the Micra returns no pairing key, try [optional account setup](#optional-account-setup) below. Discovery alone does not prove the machine can pair.
+
+The probe checks the subscription and exits. Run **serve** and open [the live panel](http://127.0.0.1:8743/) to verify [a normal shot and standby](validation.md). A successful probe alone does not measure latency. Ctrl-C releases the connection. The server binds only to loopback. Its only routes serve the UI and read-only server-sent events. Monitoring uses Bluetooth and needs no internet connection.
 
 Unpaired mode still offers a clock and manual timer. For a simulation, use [the demo route](http://127.0.0.1:8743/?demo) or open `web/index.html` from a local copy. A paired server continues monitoring while a demo tab is open. Tap Coffee to change units, Steam to toggle the brew setpoint, Shots for the last five confirmed durations, and the top-right connection status to view the clock and date. Tap **linea micra** to cycle the header finish.
+
+## Optional account setup
+
+This option requires a **La Marzocco email and password**. Apple, Google and email invitation links cannot sign in through this client. Never enter your email provider or social account password. For a forgotten La Marzocco password, use the official app's **Forgot password?** option.
+
+[La Marzocco's invitation guide](https://support-iot.lamarzocco.com/faq/) explains how **Machine Users** shares access. An invited user must sign in or register with the invited email in the official app. Confirm the Micra appears there first. An invitation can grant control of the machine. Only use an address you trust. Whether a shared account receives a Bluetooth key is unverified.
+
+Leave the Micra powered on and close the app. From a private terminal on the computer that will monitor the machine, run
+
+```sh
+.venv/bin/python shotface.py pair --account YOUR_LISTED_ADDRESS
+```
+
+Enter your La Marzocco email and password at the prompts. Password input is hidden. Keep credentials out of command arguments, chat, files and logs. This option requires internet access during setup. It uses the unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#obtaining-the-bluetooth-token) to register a fresh client, sign in to La Marzocco and list linked devices. Shotface requires one serial number matching the selected Micra's Bluetooth name. If the account has no matching key, check the linked machine in the official app.
+
+Shotface reads the machine mode over Bluetooth before saving the address and pairing key in the same private file as direct pairing. Account credentials and the client registration key are not saved locally. A failed verification leaves any previous pairing intact. After success, run `.venv/bin/python shotface.py probe` and then `.venv/bin/python shotface.py serve`. The computer pairing does not configure the ESP32.
 
 ## Deploy on the Pi
 

@@ -47,7 +47,7 @@ The local suite passed. Tests use synthetic events and a simulated USB port. Phy
 | Bluetooth | Reviewed the service lookup against [NimBLE 2.3.6](https://github.com/h2zero/NimBLE-Arduino/blob/2.3.6/src/NimBLEClient.cpp). Connections now explicitly populate the service cache. Simulated packets test split valve and time events, invalid values, clean cycles, missed updates and standby. No radio connection was attempted. |
 | Controls | Native tests exercise bounce, presses held at startup, short and double presses, holds, pending presses during a shot, timer priority, menu controls, dimming and wake. |
 | Display | The C++ renderer checks the round safe area, six finishes, all settings pages, charging and unavailable readings, clock position shifts, dates, leap day, New Year and time-zone conversion. Active frames are compared pixel by pixel after changing the clock, AM/PM and battery inputs. |
-| Setup and Pi | USB tests exercise setup replies, selected addresses and pairing failures. Ten Python tests cover events, delayed polling and stream behavior. Chromium checks both galleries, the rectangular timer, simulated events and a real loopback stream. |
+| Setup and Pi | USB tests exercise setup replies, selected addresses and pairing failures. Python tests cover direct and account pairing with simulated devices, file permissions, events, delayed polling and stream behavior. Chromium checks both galleries, the rectangular timer, simulated events and a real loopback stream. |
 | Documentation and hardware files | Local Markdown links and page assets resolve. The Core2 cradle was regenerated and compared with the checked-in STL. |
 
 ### Refresh the previews

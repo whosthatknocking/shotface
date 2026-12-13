@@ -28,7 +28,7 @@ python firmware/setup_usb.py "$PORT" --pair
 
 The helper copies the computer's local date and time to the board, scans on the board and prompts for your machine's advertised address. Follow [La Marzocco’s Bluetooth instructions](https://www.lamarzocco.com/it/en/app/support/bluetooth-connection-setup/) when prompted. Close other BLE readers first. Only use `--pair` on an unpaired display. The machine pairing persists after reboot.
 
-The USB helper prints **Bluetooth** on subscription. The Device page reports **Connected**. Check a normal extraction and standby before relying on the display. Pairing and field availability depend on the Micra firmware. The display will also work as a manual timer.
+The USB helper prints **Bluetooth** on subscription. The Device page reports **Connected**. Check a normal extraction and standby before relying on the display. Pairing and field availability depend on the Micra firmware. If the machine returns no pairing key, [optional account setup](../docs/pi.md#optional-account-setup) can test Bluetooth on a computer. The board currently requires direct pairing. The display will also work as a manual timer.
 
 ### Clock and power
 

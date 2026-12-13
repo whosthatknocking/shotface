@@ -1,6 +1,6 @@
 # Shotface
 
-A standalone touchscreen shot timer and standby clock for a La Marzocco Linea Micra. The primary build runs on the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** in its aluminum case. It listens directly over Bluetooth Low Energy (BLE). No permanent computer, Home Assistant, machine account or internal wiring is required. Shotface has no machine controls.
+A standalone touchscreen shot timer and standby clock for a La Marzocco Linea Micra. The primary build runs on the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** in its aluminum case. It listens directly over Bluetooth Low Energy (BLE). No permanent computer, Home Assistant or internal wiring is required. Shotface has no machine controls.
 
 **[Open the interactive gallery](https://whosthatknocking.github.io/shotface/web/round.html)** · [View all screens on GitHub](docs/gallery.md)
 
@@ -18,7 +18,7 @@ The gallery starts in red. The device starts in white and remembers your choice.
 
 The active dial shows the timer and reported boiler temperatures. After an extraction, it shows the last confirmed duration. Manual timing works without a machine. The time of day, date and battery gauge appear on the standby clock when available. A lost link shows connection status because it cannot establish the machine's power state.
 
-If you already have a computer nearby, try the [Mac or Linux Bluetooth check](docs/pi.md#check-the-micra-first). Confirm that a real extraction starts and stops the dial. Close the computer reader before connecting the display. The machine may allow only one persistent client.
+Try the [Mac or Linux Bluetooth check](docs/pi.md#check-the-micra-first) before buying hardware. Some Micras may respond to Bluetooth discovery without providing a pairing key. The computer supports [optional account setup](docs/pi.md#optional-account-setup). The ESP32 currently requires direct pairing, so a successful account setup on a computer does not confirm the board can pair. Close the computer reader before connecting the display. The machine may allow only one persistent client.
 
 ## Quick controls
 

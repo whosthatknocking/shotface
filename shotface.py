@@ -1,17 +1,24 @@
-"""Shotface • read-only Linea Micra monitor. No cloud or machine controls."""
+"""Shotface • read-only Linea Micra monitor. Optional account setup, local monitoring."""
 import argparse
 import asyncio
 from contextlib import suppress
+import getpass
 import json
+import logging
 import os
 from pathlib import Path
+import re
+import sys
 import tempfile
 import time
+import uuid
+import warnings
 
-from aiohttp import web
-from pylamarzocco import LaMarzoccoBluetoothClient as Client
+from aiohttp import ClientSession, web
+from pylamarzocco import LaMarzoccoBluetoothClient as Client, LaMarzoccoCloudClient
 from pylamarzocco.const import BluetoothBrewingState as Brew, BoilerType, MachineMode
-from pylamarzocco.exceptions import BluetoothAuthenticationFailed
+from pylamarzocco.exceptions import AuthFail, BluetoothAuthenticationFailed, PolicyAcceptanceRequired
+from pylamarzocco.util import generate_installation_key
 
 CONFIG = Path(__file__).resolve().parent / ".local" / "machine.json"
 WEB = Path(__file__).resolve().parent / "web"
@@ -153,16 +160,80 @@ async def select_device(address):
     raise LookupError("Selected device was not found")
 
 
-async def pair(address):
-    device = await select_device(address)
-    print(f"Selected {device.name}. Put your Micra in pairing mode.")
-    input("Press Return when it is ready, or Ctrl-C to cancel. ")
-    token = (await Client.read_token(device)).strip("\x00")
+class PairingError(Exception):
+    """An actionable pairing error with no private data."""
+
+
+async def account_token(device):
+    match = re.fullmatch(r"MICRA_([A-Za-z0-9]+)", device.name or "", re.IGNORECASE)
+    if not match:
+        raise PairingError("Cannot identify a Micra serial number from the Bluetooth name.")
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise PairingError("Use an interactive terminal for account sign-in.")
+    print("This setup registers a client with La Marzocco. Your login will not be saved.\n"
+          "Use a La Marzocco account with a password and access to this Micra.\n"
+          "Email invitations share access. They cannot sign you in here.\n"
+          "Never enter an Apple, Google or email provider password. Ctrl-C cancels.")
+    email = input("La Marzocco email: ").strip()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            password = getpass.getpass("La Marzocco password (hidden): ")
+        except getpass.GetPassWarning:
+            raise PairingError("Cannot hide password input. Use a private terminal.") from None
+    if not email or not password:
+        raise PairingError("Sign-in cancelled. Both fields are required.")
+
+    # The SDK may include device details in logs for unrecognized account entries.
+    previous = logging.root.manager.disable
+    logging.disable(logging.CRITICAL)
+    stage = "Client registration"
+    try:
+        async with asyncio.timeout(45), ClientSession() as session:
+            cloud = LaMarzoccoCloudClient(
+                username=email, password=password, client=session,
+                installation_key=generate_installation_key(str(uuid.uuid4())))
+            await cloud.async_register_client()
+            stage = "Account sign-in"
+            await cloud.async_get_access_token()
+            stage = "Machine list"
+            things = await cloud.list_things()
+    except PolicyAcceptanceRequired:
+        raise PairingError("Review the pending policy in the La Marzocco app first.") from None
+    except AuthFail:
+        raise PairingError(f"{stage} was rejected by La Marzocco. Check access in the app.") from None
+    except Exception as error:
+        raise PairingError(f"{stage} failed ({type(error).__name__}). "
+                           "Check internet access and the La Marzocco app.") from None
+    finally:
+        logging.disable(previous)
+
+    serial = match[1].casefold()
+    matches = [thing for thing in things if thing.serial_number.casefold() == serial]
+    if len(matches) != 1:
+        raise PairingError("No unique match for this Micra. Check the machine linked in the app.")
+    token = (matches[0].ble_auth_token or "").strip().strip("\x00")
     if not token:
-        raise ValueError("Missing pairing token")
+        raise PairingError("The account has no Bluetooth key for this Micra. Check setup in the app.")
+    return token
+
+
+async def pair(address, account=False):
+    device = await select_device(address)
+    print(f"Selected {device.name}.")
+    if account:
+        token = await account_token(device)
+    else:
+        input("Put your Micra in pairing mode. Press Return when ready, or Ctrl-C to cancel. ")
+        token = (await Client.read_token(device)).strip("\x00")
+        if not token:
+            raise PairingError("Micra returned no pairing key. Retry in pairing mode or "
+                               "use pair --account with the same address.")
     client = Client(device, token)
     try:
         await client.get_machine_mode()  # verify before replacing a working pairing
+    except BluetoothAuthenticationFailed:
+        raise PairingError("Micra rejected the Bluetooth key. Check the linked machine in the app.") from None
     finally:
         await client.disconnect()
     CONFIG.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -273,7 +344,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("scan")
-    commands.add_parser("pair").add_argument("address")
+    pairing = commands.add_parser("pair")
+    pairing.add_argument("address")
+    pairing.add_argument("--account", action="store_true",
+                         help="sign in once with a La Marzocco email and password for a linked Micra")
     commands.add_parser("probe")
     commands.add_parser("serve").add_argument("--port", type=int, default=8743)
     args = parser.parse_args()
@@ -284,7 +358,7 @@ def main():
         if not found:
             raise SystemExit("No machines found. Check Bluetooth access and proximity.")
     elif args.command == "pair":
-        asyncio.run(pair(args.address))
+        asyncio.run(pair(args.address, args.account))
     else:
         panel = Panel()
         config = json.loads(CONFIG.read_text()) if CONFIG.exists() else None
@@ -300,5 +374,9 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except PairingError as error:
+        raise SystemExit(str(error)) from None
+    except (KeyboardInterrupt, EOFError):
+        raise SystemExit("Stopped.") from None
     except Exception as error:
         raise SystemExit(f"{type(error).__name__}. Check pairing mode and Bluetooth access.") from None
