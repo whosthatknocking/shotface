@@ -179,17 +179,18 @@ void bluetooth(void*) {
 
 void apply(const Message& m) {
     if (!strncmp(m.text,"time ",5)) {
+#ifdef SHOTFACE_175C
+        if (wave::wall.set(m.text+5,esp_timer_get_time()/1000000))
+            Serial.println("Clock set");
+#else
         int h, min, s;
         if (sscanf(m.text+5,"%d:%d:%d",&h,&min,&s)==3 &&
             h>=0 && h<24 && min>=0 && min<60 && s>=0 && s<60) {
-#ifdef SHOTFACE_175C
-            wave::setClock(h,min,s);
-#else
             M5.Rtc.setTime(m5::rtc_time_t(h,min,s));
             clockValid = true;
-#endif
             Serial.println("Clock set");
         }
+#endif
         return;
     }
     if (m.text[0]!='{' && m.text[0]!=' ' && m.text[0]!='\n') {
@@ -285,7 +286,7 @@ void draw(uint32_t now) {
 #else
 void updateRound(uint32_t now,bool changed) {
     static uint32_t lastFrame=0, activity=0;
-    static int lastMinute=-2;
+    static int lastMinute=-2, lastDay=-1;
     static bool first=true, wasClock=false, wasDim=false, wasBlank=false;
     bool clock=showClock();
     bool running=timer.automatic || timer.manual || timer.cleaning;
@@ -315,19 +316,24 @@ void updateRound(uint32_t now,bool changed) {
     if (running || clock!=wasClock || first) activity=now;
     bool dim=now-activity>=90000;
     bool blank=clock && wave::blankIdle && now-activity>=900000;
-    int minute=wave::minuteOfDay();
-    if (!first && clock==wasClock && wasDim==dim && wasBlank==blank && minute==lastMinute) {
+    tm local{};
+    bool hasDate;
+    int minute=wave::wall.read(time(nullptr),esp_timer_get_time()/1000000,local,hasDate);
+    int day=hasDate ? local.tm_year*366+local.tm_yday : -1;
+    if (!first && clock==wasClock && wasDim==dim && wasBlank==blank && minute==lastMinute && day==lastDay) {
         if (running && now-lastFrame<100) return;
         if (!running && !changed) return;
     }
     first=false;
     lastFrame=now; lastMinute=minute; wasClock=clock; wasDim=dim; wasBlank=blank;
-    char timeText[12]="--:--";
+    lastDay=day;
+    char timeText[12]="--:--", dateText[32]={};
+    if (clock && hasDate) WallClock::formatDate(dateText,local);
     if (minute>=0) snprintf(timeText,sizeof(timeText),"%02d:%02d",minute/60,minute%60);
     const char *state=status=="Bluetooth" ? (standby ? "Standby" : "Bluetooth") : status.c_str();
     wave::present({timeText,state,clock,fahrenheit,finish,minute<0 ? now/60000 : unsigned(minute),
                    coffee,steam,timer.value(now),timer.cleaning,timer.automatic,timer.manual,
-                   timer.manualResult!=0,timer.lastShot!=0},blank,dim);
+                   timer.manualResult!=0,timer.lastShot!=0,dateText},blank,dim);
 }
 #endif
 } // namespace

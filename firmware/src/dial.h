@@ -22,6 +22,7 @@ struct View {
     float coffee, steam;
     uint32_t ms;
     bool cleaning, automatic, manual, manualResult, lastShot;
+    const char *date="";
 };
 
 enum Action { None, Inspect, ChangeFinish, ShowClock, ToggleUnits, TapTimer };
@@ -124,10 +125,13 @@ struct Canvas {
         for (int i=0;i<size*size;i++) pixels[i]=bg;
         if (v.clock) {
             int x=mid+int(v.minute%5)*3-6, y=int((v.minute/5)%5)*3-6;
-            text("SHOTFACE",x,135+y,Small,steel,5);
-            text(v.time,x,265+y,Clock,white);
-            stroke(x-16,303+y,x+16,303+y,5,red);
-            text(v.status,x,352+y,Label,steel,1);
+            bool dated=v.date[0]!=0;
+            text("SHOTFACE",x,(dated?116:135)+y,Small,steel,5);
+            text(v.time,x,(dated?238:265)+y,Clock,white);
+            if (dated) text(v.date,x,296+y,Reading,steel);
+            int divider=(dated?331:303)+y;
+            stroke(x-16,divider,x+16,divider,5,red);
+            text(v.status,x,divider+49,Label,steel,1);
             return;
         }
         uint32_t tenths=v.ms/100;

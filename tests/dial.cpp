@@ -1,6 +1,8 @@
 // Desktop build of the exact RGB565 display renderer, including font atlas.
 #include "../firmware/src/dial.h"
+#include "../firmware/src/wall_clock.h"
 #include <cassert>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -50,6 +52,32 @@ static void png(const std::string &name,const uint16_t *pixels) {
 }
 
 int main(int argc,char**) {
+    setenv("TZ","PST8PDT,M3.2.0,M11.1.0",1);
+    tzset();
+    WallClock wall;
+    tm local{};
+    bool dated;
+    char date[32]={};
+    assert(wall.read(0,0,local,dated)==-1 && !dated);
+    assert(wall.set("23:59:59",100000));
+    assert(wall.read(0,100001,local,dated)==0 && !dated);
+    assert(!wall.set("23:59:59 2026-02-29",0));
+    assert(wall.set("23:59:59 2028-02-28",123));
+    assert(wall.read(0,124,local,dated)==0 && dated);
+    WallClock::formatDate(date,local);
+    assert(std::string(date)=="Tuesday, Feb 29");
+    assert(wall.set("23:59:59 2026-12-31",0));
+    assert(wall.read(0,1,local,dated)==0 && dated);
+    WallClock::formatDate(date,local);
+    assert(std::string(date)=="Friday, Jan 1");
+    // Midnight UTC is still the previous afternoon in California.
+    assert(wall.read(1704067200,1,local,dated)==16*60 && dated);
+    WallClock::formatDate(date,local);
+    assert(std::string(date)=="Sunday, Dec 31");
+    assert(wall.set("07:42:00 2026-12-13",0));
+    assert(wall.read(0,0,local,dated)==462 && dated);
+    WallClock::formatDate(date,local);
+    assert(std::string(date)=="Sunday, Dec 13");
     std::ifstream f("firmware/font.bin",std::ios::binary);
     Bytes atlas(std::istreambuf_iterator<char>(f),{});
     assert(atlas.size()>6*128*4);
@@ -58,7 +86,7 @@ int main(int argc,char**) {
     assert(hit(0,0,true)==None && hit(233,233,true)==Inspect);
     assert(hit(180,110,false)==ChangeFinish && hit(285,110,false)==ShowClock);
     assert(hit(233,250,false)==TapTimer && hit(300,385,false)==ToggleUnits);
-    View v{"07:42","Standby",true,false,0,462,93.1f,126.4f,0,false,false,false,false,false};
+    View v{"07:42","Standby",true,false,0,462,93.1f,126.4f,0,false,false,false,false,false,date};
     auto sample=[&](const std::string &name) {
         c.render(v);
         auto background=pixels[0];
@@ -92,6 +120,9 @@ int main(int argc,char**) {
     sample("");
     v.clock=true;
     v.status="Subscribe failed";
+    v.date="Wednesday, Sep 30";
+    for (v.minute=0;v.minute<25;++v.minute) sample("");
+    v.date="";
     v.time="--:--";
     for (v.minute=0;v.minute<25;++v.minute) sample("");
 }

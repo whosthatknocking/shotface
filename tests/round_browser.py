@@ -13,6 +13,8 @@ with sync_playwright() as api:
     assert page.locator("img").count() == 3
     assert page.locator("img").evaluate_all("imgs=>imgs.every(i=>i.naturalWidth===466 && i.naturalHeight===466)")
     if "--capture" in sys.argv:
+        page.get_by_role("button", name="Red", exact=True).click()
+        page.locator("#brew").evaluate("img=>img.decode()")
         page.locator("section").screenshot(path=root / "docs/shotface-175c.png")
     for i, button in enumerate(page.locator("button").all()):
         button.click()

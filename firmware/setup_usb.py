@@ -47,7 +47,7 @@ def run():
     with serial.Serial(args.port,115200,timeout=0.25) as port:
         time.sleep(3)
         port.reset_input_buffer()
-        port.write(time.strftime("time %H:%M:%S\n").encode())
+        port.write(time.strftime("time %H:%M:%S %Y-%m-%d\n").encode())
         if responses(port,30,{"Clock set"})[0] != "Clock set":
             raise SystemExit("No clock confirmation. Check the board and port.")
         if command:

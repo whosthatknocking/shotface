@@ -30,6 +30,8 @@ The helper sets the computer's local time, scans on the board and prompts for yo
 
 ### Clock and power
 
+The 1.75C shows the local weekday, month and day below the time in standby. The USB helper sends your computer's local date and time together. You can also send `time 07:42:00 2026-12-13` over serial. A time-only command leaves the date hidden until a dated setting or network sync arrives. A synchronized network clock takes priority.
+
 Keep the display on its own USB power. By default Wi-Fi stays off. The clock shows `--:--` until set. For USB time alone, run the helper without `--pair` after each restart or time change. The 1.75C uses elapsed time from the ESP32 since synchronization. It does not assume a battery-backed clock. Moving the USB cable from a computer to a power supply may restart the board.
 
 For automatic time after power loss, run the following once. Substitute a suitable POSIX time zone. The example uses US Pacific time with daylight saving. Enter the 2.4 GHz network name and password when prompted, then restart the display.

@@ -2,7 +2,7 @@
 
 A standalone touchscreen shot timer and standby clock for a La Marzocco Linea Micra. The primary build runs on the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** in its aluminum case. It listens directly over Bluetooth Low Energy (BLE). No permanent computer, Home Assistant, machine account or internal wiring is required. Shotface has no machine controls.
 
-![Shotface on the 1.75C, showing zero, a 28.4-second extraction and the standby clock](docs/shotface-175c.png)
+![Shotface on the 1.75C, showing zero, a 28.4-second extraction in red and the standby clock with date](docs/shotface-175c.png)
 
 [Open the local 1.75C gallery](web/round.html) to try six face colors and see the last-shot screen. The example uses sample data and the same 466 × 466 pixel renderer as the firmware. The silver bezel is illustrative. Display brightness, reflections and physical scale will differ.
 

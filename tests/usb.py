@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 from unittest.mock import patch
 import json
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "firmware"))
 import setup_usb
@@ -18,7 +19,7 @@ def exchange(args, reply):
         port.readline.side_effect = [b"Clock set\n", reply]
         setup_usb.run()
         clock, command = [call.args[0] for call in port.write.call_args_list]
-        assert clock.startswith(b"time ") and clock.endswith(b"\n")
+        time.strptime(clock.decode(), "time %H:%M:%S %Y-%m-%d\n")
         assert command.endswith(b"\n") and command.count(b"\n") == 1
         return command
 

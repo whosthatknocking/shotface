@@ -7,6 +7,7 @@
 #include <ArduinoJson.h>
 #include <esp_timer.h>
 #include "dial.h"
+#include "wall_clock.h"
 
 namespace wave {
 // ESP32-S3-Touch-AMOLED-1.75C, Waveshare 05_LVGL_Widgets pin map.
@@ -18,7 +19,7 @@ bool touchReady=false;
 extern const uint8_t font[] asm("_binary_font_bin_start");
 dial::Canvas canvas{nullptr,font};
 Preferences settings;
-int64_t base=-1;
+WallClock wall;
 bool blankIdle=false;
 
 void network(const char *config) {
@@ -67,21 +68,6 @@ bool configure(const String &cmd) {
         Serial.println("Sleep saved. Restart to apply.");
     } else return false;
     return true;
-}
-
-void setClock(int h,int m,int s) {
-    base=86400+3600*h+60*m+s-esp_timer_get_time()/1000000;
-}
-
-int minuteOfDay() {
-    time_t utc=time(nullptr);
-    if (utc>=1704067200) {
-        struct tm local;
-        localtime_r(&utc,&local);
-        return local.tm_hour*60+local.tm_min;
-    }
-    if (base==-1) return -1;
-    return ((base+esp_timer_get_time()/1000000)%86400)/60;
 }
 
 dial::Action pressed(bool clock,uint32_t now) {
