@@ -28,3 +28,9 @@ If you already have a computer nearby, try the [Mac or Linux Bluetooth check](do
 [Changes for the 1.75C](docs/175c.md) · [Research and validation](docs/validation.md)
 
 This independent project is unaffiliated with La Marzocco, Waveshare, M5Stack and Strumento. Git history stays local. Pairings, personal settings and build caches are excluded.
+
+## License
+
+Shotface is released under the [MIT License](LICENSE).
+
+The Barlow font and its generated glyph atlas remain under the [SIL Open Font License 1.1](firmware/Barlow-OFL.txt). The [pylamarzocco MIT notice](firmware/PYLAMARZOCCO-LICENSE.txt) is included separately.
