@@ -2,9 +2,11 @@
 
 A standalone touchscreen shot timer and standby clock for a La Marzocco Linea Micra. The primary build runs on the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** in its aluminum case. It listens directly over Bluetooth Low Energy (BLE). No permanent computer, Home Assistant, machine account or internal wiring is required. Shotface has no machine controls.
 
-![Shotface on the 1.75C, showing zero, a 28.4-second extraction in red and the standby clock with date](docs/shotface-175c.png)
+**[Open the interactive gallery](https://whosthatknocking.github.io/shotface/web/round.html)** · [View all screens on GitHub](docs/gallery.md)
 
-[Open the local 1.75C gallery](web/round.html) to try six face colors, inspect the settings pages and see the last-shot screen. The gallery starts with a red brewing example. The device starts with a white face and remembers your choice. The example uses sample data and the same 466 × 466 pixel renderer as the firmware. The silver bezel is illustrative. Display brightness, reflections and physical scale will differ.
+[![Machine on, a 28.4-second extraction in red and the standby clock with date](docs/shotface-175c.png)](https://whosthatknocking.github.io/shotface/web/round.html)
+
+Try six face colors, inspect the settings pages and see the last-shot screen. To use the gallery offline, open `web/round.html` in a browser. The gallery starts with a red brewing example. The device starts with a white face and remembers your choice. The example uses sample data and the same 466 × 466 pixel renderer as the firmware. The silver bezel is illustrative. Display brightness, reflections and physical scale will differ.
 
 ## Build the round display
 
@@ -18,7 +20,7 @@ If you already have a computer nearby, try the [Mac or Linux Bluetooth check](do
 
 ## Quick controls
 
-**PWR** blanks or wakes the screen. Double-press to change brightness. **BOOT** switches views. Double-press to start or stop the manual timer, or hold to open [settings](firmware/README.md#side-buttons-and-settings). Live shots take priority and wake a blanked display. A battery icon appears when the controller detects a cell. The example shows 86% charge.
+**PWR** blanks or wakes the screen. Double-press to change brightness. **BOOT** switches views. Double-press to start or stop the manual timer, or hold to open [settings](firmware/README.md#side-buttons-and-settings). Live shots take priority and wake a blanked display. The standby clock shows a battery icon when the controller detects a cell. The example shows 86% charge.
 
 ## Other builds
 

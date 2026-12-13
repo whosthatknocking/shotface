@@ -55,7 +55,8 @@ inline Action hit(int x,int y,bool clock) {
     int dx=x-mid, dy=y-mid;
     if (dx*dx+dy*dy >= mid*mid) return None;
     if (clock) return Inspect;
-    if (y<135) return x<mid ? ChangeFinish : ShowClock;
+    // The upper-left arc cycles finishes. Tap the mode label for standby.
+    if (y<150) return x<mid-96 ? ChangeFinish : ShowClock;
     return y>=331 ? ToggleUnits : TapTimer;
 }
 
@@ -198,8 +199,11 @@ struct Canvas {
         if (v.clock) {
             int x=mid+int(v.minute%5)*3-6, y=int((v.minute/5)%5)*3-6;
             bool dated=v.date[0]!=0;
-            text("SHOTFACE",x,(dated?116:135)+y,Small,steel,5);
-            if (*v.period) text(v.period,x,(dated?148:169)+y,Small,steel,2);
+            y-=v.battery.present ? 42 : 30;
+            if (*v.period) {
+                y+=12;
+                text(v.period,x,(dated?148:169)+y,Small,steel,2);
+            }
             text(v.time,x,(dated?238:265)+y,Clock,white);
             if (dated) text(v.date,x,296+y,Reading,steel);
             int divider=(dated?331:303)+y;
@@ -210,27 +214,23 @@ struct Canvas {
         }
         uint32_t tenths=v.ms/100;
         sweep(v.cleaning ? 0 : fminf(60,tenths*0.1f),fg,accent);
-        text("SHOTFACE",192,112,Small,fg,2);
-        stroke(254,105,254,105,7,accent);
-        text(v.time,297,112,Small,fg,1);
-        if (*v.period) text(v.period,297,133,Small,fg);
         const char *mode=v.cleaning?"BACKFLUSH":v.automatic?"BREWING":v.manual?"MANUAL":
             v.manualResult?"MANUAL RESULT":v.lastShot?"LAST SHOT":"SHOT TIMER";
-        text(mode,mid,159,Label,v.automatic || v.manual ? accent : fg,3);
+        // Keep longer labels clear of the 20 and 40 marks.
+        Font modeFont=width(mode,Label,3)>180 ? Small : Label;
+        text(mode,mid,132,modeFont,v.automatic || v.manual ? accent : fg,3);
         char number[20]="--";
         if (!v.cleaning) snprintf(number,sizeof(number),"%u.%u",unsigned(tenths/10),unsigned(tenths%10));
         Font font=Large;
         if (width(number,font)>290) font=Clock;
         if (width(number,font)>290) font=Compact;
         if (width(number,font)>290) font=Reading;
-        text(number,mid,font==Large?282:font==Clock?265:font==Compact?255:239,font,fg);
-        text("SECONDS",mid,318,Small,muted,3);
-        stroke(123,335,343,335,1,muted);
+        text(number,mid,font==Large?273:font==Clock?256:font==Compact?246:230,font,fg);
+        text("SECONDS",mid,311,Small,muted,3);
+        stroke(123,330,343,330,1,muted);
         stroke(mid,354,mid,398,1,muted);
         temperature("COFFEE",161,v.coffee,v.fahrenheit,fg,muted);
         temperature("STEAM",305,v.steam,v.fahrenheit,fg,muted);
-        if (v.battery.present) gauge(v.battery,mid,430,fg);
-        else stroke(213,430,253,430,5,accent);
     }
 };
 } // namespace dial

@@ -12,15 +12,13 @@ button:focus-visible { outline:2px solid var(--accent); outline-offset:-3px }
 header,footer { display:flex; align-items:center; margin:0 4.5cqw }
 header { border-bottom:1px solid var(--line); gap:3cqw; font-size:3.6cqh; margin:0; padding:0 4.5cqw;
   background:var(--finish,#fff); color:var(--title,#212529) }
-.brand { height:100%; font:bold 6.3cqh "Arial Narrow",Arial,sans-serif; letter-spacing:-.05em;
-  transform:scaleX(.8); transform-origin:left; margin-right:-3.5cqw }
-.model { font-weight:bold; font-size:3.7cqh; border-left:1px solid currentColor; padding-left:3cqw }
-#source { margin-left:auto; font-size:3cqh; font-weight:600; color:inherit }
+.model { height:100%; font-weight:bold; font-size:4.2cqh }
+#source { font-size:3cqh; font-weight:600; color:inherit }
 #source::before,#heading::before { display:inline-block; content:""; width:.56em; height:.56em;
   border-radius:100%; background:var(--accent); vertical-align:.08em; margin-right:.65em }
 #source.live::before { background:currentColor }
 #source::before { background:var(--indicator,#d0223c) }
-#clock { font-size:4.8cqh; height:100%; min-width:14cqw; text-align:right }
+#clock { margin-left:auto; height:100%; min-width:14cqw; text-align:right }
 #meter { position:relative }
 #dial { position:absolute; height:100%; width:100%; inset:0; color:var(--accent) }
 #marks { stroke:var(--muted) }

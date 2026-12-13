@@ -69,20 +69,18 @@ function update() {
         receive(offline("Server offline"));
         return;
     }
-    const time = new Date();
-    const clock = time.toLocaleTimeString("en-GB", {hour:"2-digit",minute:"2-digit"});
     const start = automatic ?? manual;
     const active = start !== null;
     const autoClock = data.mode === "StandBy" || (!demo && data.link !== "Bluetooth");
     el("sleep").hidden = active || data.cleaning || inspecting || (!sleeping && !autoClock);
     if (!el("sleep").hidden) {
-        value("time", clock);
+        const time = new Date();
+        value("time", time.toLocaleTimeString("en-GB", {hour:"2-digit",minute:"2-digit"}));
         value("date",time.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}));
         const status = data.mode === "StandBy" ? "Standby" : data.link;
         value("sleepStatus",demo ? "Demo · Tap to wake" : status+" · Tap for timer");
         return;
     }
-    value("clock",clock);
     value("source",data.link);
     el("source").classList.toggle("live",data.link === "Bluetooth");
     const seconds = active ? Math.max(0,(now-start)/1000) : manualResult ?? data.history[0] ?? 0;

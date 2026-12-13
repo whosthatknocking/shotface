@@ -2,7 +2,7 @@
 
 ## Waveshare 1.75C
 
-Use **ESP32-S3-Touch-AMOLED-1.75C** with its USB-C data port. Confirm the full suffix before flashing. Other 1.75-inch displays may have different controllers and GPIO assignments. See [board notes](../docs/175c.md) and the [offline sample screens](../web/round.html).
+Use **ESP32-S3-Touch-AMOLED-1.75C** with its USB-C data port. Confirm the full suffix before flashing. Other 1.75-inch displays may have different controllers and GPIO assignments. See [board notes](../docs/175c.md) and the [sample screens](../docs/gallery.md).
 
 From the project root on a computer with Python 3.11, run these commands in one shell. The initial build downloads the tools and libraries. The prebuilt font atlas is included.
 
@@ -63,14 +63,14 @@ Tap a row to change its value. **Next** cycles pages. **Done** returns to the pr
 | [Clock](../web/faces/settings2.png) | 12 or 24 hours, month or day first, automatic blanking after 15 minutes in clock view, and a shortcut to Device. |
 | [Device](../web/faces/settings3.png) | Bluetooth status, Wi-Fi status and battery estimate. Tap Wi-Fi to enable or disable a saved network. Use the USB helper above to enter or remove credentials. |
 
-When the board detects a battery, the dial and clock show its remaining percentage. A plus sign means charging. A missing percentage appears as `--%`. The Device page reports a missing cell or unavailable controller. Allow 30 seconds for changes to appear. Both [battery options](../hardware/README.md) share the same build.
+When the board detects a battery, the standby clock and Device page show its remaining percentage. A plus sign means charging. A missing percentage appears as `--%`. The Device page reports a missing cell or unavailable controller. Allow 30 seconds for changes to appear. Both [battery options](../hardware/README.md) share the same build.
 
 ### Round controls
 
-- Tap the clock to open the dial. Tap the time at upper right to return. A machine wake or new shot opens the dial.
+- Tap the clock to open the dial. Tap the mode label at the top center to return when idle. A machine wake or new shot opens the dial.
 - Tap the center to start or stop the manual timer. Automatic brewing and backflush take precedence. Last shot and manual result are separate. Restarting clears both.
 - Tap the temperatures to switch °C/°F. Dashes mean no reading. The red sweep stops at 60 seconds while the digits continue.
-- Tap **SHOTFACE** at upper left to cycle white, blue, red, yellow, silver and charcoal. The board remembers the finish.
+- Tap the upper-left scale near the 20-second mark to cycle white, blue, red, yellow, silver and charcoal. The board remembers the finish.
 - The idle dial dims after 90 seconds. The standby clock uses low brightness, black pixels and a small position change each minute. To enable the Clock page's 15-minute blanking option over serial, send `sleep on` over serial and restart. The first tap wakes the clock. Send `sleep off` and restart to keep the clock visible. This blanks only the screen. The BLE worker remains active.
 
 ## Core2 alternative
@@ -86,7 +86,7 @@ firmware/build.sh core2 -t upload --upload-port "$PORT"
 python firmware/setup_usb.py "$PORT" --pair
 ```
 
-The 320 × 240 version uses the Core2 RTC, USB time setting and six header colors. Tap the title to change color, time to view the clock, center for manual timing and temperatures to switch units. Wi-Fi and clock blanking commands are specific to the 1.75C. Restore `PLATFORMIO_CORE_DIR="$PWD/.local/waveshare"` before switching back.
+The 320 × 240 version uses the Core2 RTC, USB time setting and six header colors. Tap the left half of the header to change color, the right half to view the clock, the center for manual timing and the temperatures to switch units. Wi-Fi and clock blanking commands are specific to the 1.75C. Restore `PLATFORMIO_CORE_DIR="$PWD/.local/waveshare"` before switching back.
 
 ## Diagnose
 

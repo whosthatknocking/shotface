@@ -10,6 +10,7 @@ with sync_playwright() as api:
     browser = api.chromium.launch(executable_path=os.getenv("CHROMIUM"))
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.goto((root / "web/round.html").as_uri())
+    assert "shotface" not in (page.title() + page.inner_text("body")).lower()
     assert page.locator("section img").count() == 3
     assert page.locator("details img").count() == 3
     assert page.locator("#brew").get_attribute("src") == "faces/brew2.png"

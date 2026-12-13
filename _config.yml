@@ -1,0 +1,14 @@
+# GitHub Pages publishes the offline round gallery directly from main.
+exclude:
+  - deploy
+  - docs
+  - firmware
+  - hardware
+  - tests
+  - tools
+  - web/index.html
+  - web/panel.js
+  - web/style.css
+  - README.md
+  - requirements.txt
+  - shotface.py

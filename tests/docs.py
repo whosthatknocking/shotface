@@ -29,7 +29,7 @@ class Assets(HTMLParser):
 for source in [root / "README.md", *root.glob("docs/*.md"), *root.glob("*/README.md")]:
     for reference in re.findall(r"\]\(([^)]+)\)", source.read_text()):
         check(source, reference)
-for source in (root / "web").glob("*.html"):
+for source in [root / "index.html", *(root / "web").glob("*.html")]:
     parser = Assets()
     parser.path = source
     parser.feed(source.read_text())

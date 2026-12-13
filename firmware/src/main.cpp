@@ -242,26 +242,22 @@ String temp(float c) {
 void draw(uint32_t now) {
     screen.fillScreen(showClock() ? ink : 0xffffffU);
     screen.setTextDatum(middle_center);
-    auto t=M5.Rtc.getTime();
-    char clock[12]="--:--";
-    if (clockValid) snprintf(clock,sizeof(clock),"%02d:%02d",t.hours,t.minutes);
     if (showClock()) {
+        auto t=M5.Rtc.getTime();
+        char clock[12]="--:--";
+        if (clockValid) snprintf(clock,sizeof(clock),"%02d:%02d",t.hours,t.minutes);
         if (M5.Display.getBrightness()!=40) M5.Display.setBrightness(40);
-        label("S H O T F A C E",160,33,line);
         screen.setFont(&fonts::Font7);
         screen.setTextSize(1.6);
         screen.setTextColor(0xffffffU);
-        screen.drawString(clock,160,109);
-        label(status=="Bluetooth" ? (standby && panel.modeKnown ? "Standby" : "Bluetooth") : status,160,184,0xffffffU,1.25);
-        label(clockValid ? "Tap for timer" : "Set clock via USB",160,215,line);
+        screen.drawString(clock,160,91);
+        label(status=="Bluetooth" ? (standby && panel.modeKnown ? "Standby" : "Bluetooth") : status,160,165,0xffffffU,1.25);
+        label(clockValid ? "Tap for timer" : "Set clock via USB",160,198,line);
     } else {
         if (M5.Display.getBrightness()!=145) M5.Display.setBrightness(145);
         uint32_t title=(finish==2 || finish==5) ? 0xffffffU : ink;
         screen.fillRect(0,0,320,31,finishes[finish]);
-        label("shotface",48,15,title,1.4);
-        label(status,166,15,title);
-        label(clock,278,15,title,1.15);
-        screen.fillCircle(99,15,2,finish==2 ? title : crimson);
+        label(status,160,15,title);
         screen.drawFastHLine(13,31,294,line);
         // 270 degree sweep. The perimeter hand stays clear of the digits.
         auto ms=timer.cleaning ? 0U : timer.value(now);
@@ -376,7 +372,7 @@ void loop() {
     if (touch.wasPressed() && touch.y < 240) {
         changed=true;
         if (showClock()) { inspect=true; clockView=false; }
-        else if (touch.y<40 && touch.x<100) {
+        else if (touch.y<40 && touch.x<160) {
             finish = (finish+1)%6;
             design.putUChar("finish",finish);
         }

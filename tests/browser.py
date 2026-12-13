@@ -18,7 +18,9 @@ with sync_playwright() as api:
     for w,h in [(800,480),(480,320),(1280,720)]:
         page.set_viewport_size({"width": w, "height": h})
         page.goto((root/"web/index.html").as_uri())
+        assert "shotface" not in (page.title() + page.inner_text("body")).lower()
         assert page.inner_text("#source") == "DEMO"
+        assert ":" not in page.inner_text("header")
         if "--capture" in sys.argv and w != 1280:
             page.screenshot(path=root/f"docs/panel-{w}.png")
         for selector in ("#face","#meter","footer","header","main"):
@@ -53,6 +55,7 @@ with sync_playwright() as api:
     assert page.is_visible("#time")
     page.evaluate('receive({link:"Bluetooth",mode:"BrewingMode",elapsed:18.1,history:[]})')
     assert page.inner_text("#major") == "18"
+    assert ":" not in page.inner_text("header")
     page.click("#face")
     assert page.inner_text("#heading").lower() == "brewing"
     page.evaluate('receive({link:"Bluetooth",mode:"BrewingMode",elapsed:null,history:[28.3]})')

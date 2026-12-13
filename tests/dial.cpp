@@ -102,7 +102,8 @@ int main(int argc,char**) {
     Canvas c{pixels.data(),atlas.data()};
     assert(hit(0,0,true)==None && hit(233,233,true)==Inspect);
     assert(hit(-32768,-32768,false)==None && hit(466,233,true)==None);
-    assert(hit(180,110,false)==ChangeFinish && hit(285,110,false)==ShowClock);
+    assert(hit(115,110,false)==ChangeFinish);
+    for (int x : {180,mid,285}) assert(hit(x,110,false)==ShowClock);
     assert(hit(233,250,false)==TapTimer && hit(300,385,false)==ToggleUnits);
     View v{"07:42","Standby",true,false,0,462,93.1f,126.4f,0,false,false,false,false,false,date};
     auto check=[&](const std::string &name) {
@@ -113,7 +114,20 @@ int main(int argc,char**) {
                     assert((x-mid)*(x-mid)+(y-mid)*(y-mid)<230*230);
         if (argc>1 && name!="") png(name,pixels.data());
     };
-    auto sample=[&](const std::string &name) { c.render(v); check(name); };
+    auto sample=[&](const std::string &name) {
+        c.render(v);
+        check(name);
+        if (!v.clock) {
+            // Active frames depend on elapsed shot time, never wall time or battery.
+            auto original=pixels;
+            auto changed=v;
+            changed.time="23:59";
+            changed.period="PM";
+            changed.battery={};
+            c.render(changed);
+            assert(pixels==original);
+        }
+    };
     sample("");
     v.battery=Battery::decode(8,0x40,86);
     sample("standby");
