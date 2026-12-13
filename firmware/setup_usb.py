@@ -1,0 +1,54 @@
+"""Set the Core2 local clock, then optionally pair over the board's own radio."""
+import argparse
+import re
+import time
+
+import serial
+
+
+def responses(port, seconds, stop):
+    deadline = time.monotonic() + seconds
+    found = set()
+    while time.monotonic() < deadline:
+        line = port.readline().decode(errors="replace").strip()
+        if not line:
+            continue
+        print(line)
+        match = re.search(r"([\da-fA-F]{2}(?::[\da-fA-F]{2}){5})$", line)
+        if match:
+            found.add(match[1].lower())
+        if line in stop:
+            return line, found
+    return None, found
+
+
+def run():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("port",help="USB serial port from pio device list")
+    parser.add_argument("--pair",action="store_true",help="Pair an unpaired display")
+    args = parser.parse_args()
+    with serial.Serial(args.port,115200,timeout=0.25) as port:
+        time.sleep(3)
+        port.reset_input_buffer()
+        port.write(time.strftime("time %H:%M:%S\n").encode())
+        if responses(port,30,{"Clock set"})[0] != "Clock set":
+            raise SystemExit("No clock confirmation. Check the board and port.")
+        if not args.pair:
+            return
+        port.write(b"scan\n")
+        _, found = responses(port,12,{"Scan complete"})
+        if not found:
+            raise SystemExit("No Micra found. Check proximity, advertising and pairing state.")
+        address = input("Enter your machine's listed Bluetooth address: ").strip().lower()
+        if address not in found:
+            raise SystemExit("No matching device selected.")
+        input("Put that Micra in Bluetooth pairing mode, then press Return. ")
+        port.write(f"pair {address}\n".encode())
+        outcome, _ = responses(port,45,{"Bluetooth","Pair again","Check pairing",
+                                        "No shot counter","Subscribe failed","Offline"})
+        if outcome != "Bluetooth":
+            raise SystemExit("Subscription failed. Check the display and pairing instructions.")
+
+
+if __name__ == "__main__":
+    run()

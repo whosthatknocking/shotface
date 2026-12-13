@@ -1,0 +1,99 @@
+import json
+import unittest
+from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
+
+from aiohttp.test_utils import make_mocked_request
+from pylamarzocco.models import BluetoothBrewingData, BluetoothMachineTelemetry
+
+import shotface as sf
+
+
+class PanelTest(unittest.TestCase):
+    def setUp(self):
+        self.t = 60
+        self.p = sf.Panel(lambda: self.t)
+        self.p.connection(True)
+
+    def event(self, **values):
+        packet = BluetoothBrewingData.from_dict(values)
+        self.p.shot(packet.derive_state())
+
+    def test_late_join_and_stop(self):
+        self.event(BrewingUpdateGroup1Time=12.4, BrewingUpdateGroup1Ev=True)
+        self.t += 1
+        self.assertAlmostEqual(self.p.snapshot()["elapsed"], 13.4)
+        self.event(BrewingUpdateGroup1Time=13, BrewingUpdateGroup1Ev=True)
+        self.assertAlmostEqual(self.p.snapshot()["elapsed"], 13.4)
+        self.event(BrewingStoppedGroup1Time=28.1)
+        self.assertEqual(self.p.history, [28.1])
+        self.assertIsNone(self.p.snapshot()["elapsed"])
+
+    def test_flush_and_backflush(self):
+        self.event(BrewingStartedGroup1DoseIndex="1")
+        self.event(FlushStoppedGroup1Time=3.3)
+        self.event(BrewingUpdateGroup1Backflush=True)
+        self.assertTrue(self.p.snapshot()["cleaning"])
+        self.event(BrewingStoppedGroup1Time=55)
+        self.assertEqual(self.p.history, [])
+
+    def test_standby_and_stale(self):
+        self.event(BrewingStartedGroup1DoseIndex="0")
+        self.t += 9
+        self.assertIsNone(self.p.snapshot()["elapsed"])
+        self.event(BrewingStartedGroup1DoseIndex="1")
+        for data in [{"CoffeeBoiler1UpdateTemperature":93.2},{"SteamBoilerUpdateTemperature":123}]:
+            self.p.telemetry(BluetoothMachineTelemetry.from_dict(data))
+        self.assertEqual((self.p.coffee,self.p.steam),(93.2,123))
+        self.p.telemetry(BluetoothMachineTelemetry.from_dict({"MachineMode":"StandBy"}))
+        self.assertIsNone(self.p.snapshot()["elapsed"])
+        self.assertIsNone(self.p.coffee)
+        self.assertEqual(self.p.mode,"StandBy")
+
+    def test_disconnect_and_bounded_history(self):
+        for i in range(7):
+            self.event(BrewingStoppedGroup1Time=i+20)
+        self.event(BrewingStartedGroup1DoseIndex="1")
+        self.p.connection(False)
+        self.assertEqual(self.p.history,[26,25,24,23,22])
+        self.assertIsNone(self.p.snapshot()["elapsed"])
+
+
+class IntegrationTest(unittest.IsolatedAsyncioTestCase):
+    async def test_status(self):
+        p = sf.Panel()
+        client = AsyncMock()
+        client.get_machine_mode.return_value = sf.MachineMode.BREWING_MODE
+        client.get_boilers.return_value = [SimpleNamespace(id=sf.BoilerType.COFFEE,target=93)]
+        client.get_plumbed_in.return_value = False
+        client.get_tank_status.return_value = False
+        await sf.refresh(p,client)
+        self.assertEqual((p.water,p.target),("Refill",93))
+        client.get_plumbed_in.return_value = True
+        await sf.refresh(p,client)
+        self.assertEqual(p.water,"Mains")
+
+    async def test_subscription(self):
+        p = sf.Panel()
+        config = dict(address="demo",token="fake")
+        client = AsyncMock()
+        client.shot_counter_active = True
+        client.get_machine_mode.return_value = sf.MachineMode.STANDBY
+        with patch.object(sf,"select_device",AsyncMock()), patch.object(sf,"Client",return_value=client):
+            for supported in (True,False):
+                client.start_shot_counter.return_value = supported
+                self.assertEqual(await sf.monitor(p,config,probe=True),supported)
+        self.assertEqual(client.disconnect.await_count,2)
+        self.assertEqual(p.link,"No shot counter")
+
+    async def test_event_stream(self):
+        p = sf.Panel()
+        req = make_mocked_request("GET","/events")
+        route = await sf.app_for(p).router.resolve(req)
+        with patch.object(sf.web,"StreamResponse") as ctor:
+            stream = ctor.return_value = AsyncMock()
+            stream.write.side_effect = ConnectionResetError
+            await route.handler(req)
+            message = stream.write.call_args.args[0].decode()
+            self.assertEqual(json.loads(message.removeprefix("data: ")),p.snapshot())
+            self.assertFalse(p.listeners)

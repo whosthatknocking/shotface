@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shotface · Linea Micra</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="panel.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <button class="brand" id="finish" aria-label="Cycle Micra finishes">shotface</button>
+    <span class="model">linea micra</span>
+    <span id="source"></span>
+    <button id="clock" aria-label="Toggle clock"></button>
+  </header>
+  <section id="meter">
+    <button id="face">
+      <svg id="dial" viewBox="-165 -142 330 262" aria-hidden="true">
+        <g id="marks"></g>
+        <path id="track" fill="none" stroke="currentColor" stroke-width="3.5"/>
+        <path id="needle" d="M -3 -110 L 0 -138 L 3 -110 Z" fill="currentColor"/>
+      </svg>
+      <span id="heading"></span>
+      <span id="digits"><span id="major"></span><span id="minor"></span><span id="unit">s</span></span>
+      <span id="hint"></span>
+    </button>
+  </section>
+  <footer>
+    <button id="units"><small>Coffee</small><strong id="coffee"></strong></button>
+    <button id="info"><small id="secondary">Steam</small><strong id="steam"></strong></button>
+    <div><small>Water</small><strong id="water"></strong></div>
+    <button id="recent"><small>Shots</small><strong id="count"></strong></button>
+  </footer>
+  <button id="sleep" hidden>
+    <span id="date"></span>
+    <span id="time"></span>
+    <span id="sleepStatus"></span>
+  </button>
+  <button id="history" hidden>
+    <span class="eyebrow">Recent shots · newest first</span>
+    <span id="records"></span>
+    <span class="eyebrow">Tap to return</span>
+  </button>
+</main>
+</body>
+</html>

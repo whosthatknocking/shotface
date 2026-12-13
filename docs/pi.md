@@ -1,0 +1,51 @@
+# Computer check and standalone Raspberry Pi
+
+## Check the Micra first
+
+Use a nearby Bluetooth-capable Mac or Linux computer. Install Python 3.13 or 3.14. On this Mac the Homebrew interpreter is available at `/opt/homebrew/bin/python3`. On Raspberry Pi OS use `python3` after checking its version. With uv installed, the following works from the project root.
+
+```sh
+cd ~/Workspace/shotface
+uv venv --python 3.14 .venv
+uv pip install -r requirements.txt
+.venv/bin/python shotface.py scan
+```
+
+Alternatively use `python3 -m venv .venv` followed by `.venv/bin/python -m pip install -r requirements.txt`. If macOS asks for Bluetooth access, grant it to the terminal you use for the check. Pause other Bluetooth readers. Identify your own machine from the scan and substitute its listed address below. macOS may show a UUID specific to this computer.
+
+```sh
+.venv/bin/python shotface.py pair YOUR_LISTED_ADDRESS
+.venv/bin/python shotface.py probe
+.venv/bin/python shotface.py serve
+```
+
+When prompted by the pairing command, use the **Linea Micra** section of [La Marzocco’s Bluetooth guide](https://www.lamarzocco.com/it/en/app/support/bluetooth-connection-setup/). The client reads the pairing value locally in pairing mode and checks the connection. It saves the verified machine under `.local/machine.json` with owner-only file permissions. This file is unencrypted and ignored by Git. Keep it private. To forget the pairing, stop the service and remove only that local file. Pair independently on the final host.
+
+The probe checks the subscription and exits. Run **serve** and open [the live panel](http://127.0.0.1:8743/) to verify [a normal shot and standby](validation.md). A successful probe alone does not measure latency. Ctrl-C releases the connection. The server binds only to loopback. Its only routes serve the UI and read-only server-sent events. No cloud login is required.
+
+Unpaired mode still offers a clock and manual timer. For a simulation, use [the demo route](http://127.0.0.1:8743/?demo) or open the local HTML file. A paired server continues monitoring while a demo tab is open. Tap Coffee to change units, Steam to toggle the brew setpoint, Shots for the last five confirmed durations, and the top-right clock to view the date. Tap the title to cycle the header finish.
+
+## Deploy on the Pi
+
+1. Use Raspberry Pi OS Desktop 64-bit Trixie with desktop autologin, the correct local timezone and Bluetooth enabled. A Pi 4 needs network time after a cold boot unless you add a battery-backed RTC. Confirm the clock before disconnecting networking.
+2. With power disconnected, fit the Waveshare kit using the Pi 4B section of the [display wiki](https://www.waveshare.com/wiki/4.3inch_DSI_LCD). Use the DSI display connector, supplied power arrangement and correct ribbon orientation. Follow the revision-specific Trixie instructions. Confirm 800 × 480 landscape and touch before starting Chromium.
+3. Copy the repository to `~/Workspace/shotface` on the Pi, omitting private settings, virtual environments and caches. Install the OS packages, then repeat the check above using the Pi’s Python 3.13 and Bluetooth adapter.
+
+```sh
+sudo apt update
+sudo apt install python3-venv bluez chromium curl
+```
+
+4. Stop the foreground server. From the project root install the user service and add one [labwc kiosk autostart](https://www.raspberrypi.com/tutorials/how-to-use-a-raspberry-pi-in-kiosk-mode/) entry.
+
+```sh
+mkdir -p ~/.config/systemd/user ~/.config/labwc
+cp deploy/shotface.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now shotface.service
+entry='"$HOME/Workspace/shotface/deploy/kiosk.sh" &'
+touch ~/.config/labwc/autostart
+grep -Fqx "$entry" ~/.config/labwc/autostart || printf '\n%s\n' "$entry" >> ~/.config/labwc/autostart
+```
+
+Disable screen blanking in desktop settings for a continuously visible clock. Log out and back in. Alt-F4 exits the kiosk. Check service logs with `journalctl --user -u shotface.service -n 40`. To undo autostart remove the line containing `shotface/deploy/kiosk.sh` and run `systemctl --user disable --now shotface.service`.

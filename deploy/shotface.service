@@ -1,0 +1,11 @@
+[Unit]
+Description=Shotface local Bluetooth display
+
+[Service]
+WorkingDirectory=%h/Workspace/shotface
+ExecStart=%h/Workspace/shotface/.venv/bin/python shotface.py serve
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
