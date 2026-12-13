@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shotface · Waveshare 1.75C</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eeece7;color:#212529;font:16px Helvetica,Arial,sans-serif}
+main{max-width:1440px;margin:auto}
+section{padding:4.2% 5% 3.9%;background:linear-gradient(123deg,#faf9f6,#e4e2dc)}
+header,footer,.lineup{display:flex;align-items:center;justify-content:space-between}
+header{border-bottom:1px solid #21252936;padding-bottom:1.55em}
+h1{margin:0;font-size:clamp(28px,3.4vw,50px);letter-spacing:-.06em}
+h1 span{color:#d0223c}
+small,figcaption{font-weight:bold;letter-spacing:.16em;text-transform:uppercase;font-size:clamp(12px,1.07vw,16px)}
+small{color:#51565a;letter-spacing:.1em}
+.lineup{margin-top:5.7%}
+figure{width:30%;margin:0;text-align:center}
+.case{display:grid;place-items:center;aspect-ratio:1;border-radius:50%;position:relative;
+  background:conic-gradient(from 155deg,#848685,#eee,#aaa,#fafaf9,#abadae,#fff,#9a9c9d,#fafafa,#86898a,#d6d7d7,#848685);
+  box-shadow:0 1px 2px #fffe inset,0 3px 0 #8b8c8b,0 6px 0 #595c5f,0 11px 11px #2224,4px 23px 31px -9px #231f1d50}
+.glass{display:grid;place-items:center;width:94.8%;aspect-ratio:1;border-radius:50%;
+  background:linear-gradient(135deg,#3e4042 2%,#111 40%,#070707 67%,#29292a);
+  box-shadow:0 0 0 1px #343434, 0 0 0 2px #fffc,inset 1px 2px 3px #000}
+img{width:91.5%;height:auto;border-radius:50%;display:block}
+figcaption{margin-top:13%}
+figcaption span{color:#c41d36;margin-right:.55em}
+footer{padding:2.2em 5%;gap:1.5em;flex-wrap:wrap}
+nav{display:flex;gap:12px;align-items:center}
+button{border:1px solid #0002;width:30px;height:30px;border-radius:50%;cursor:pointer;background:var(--color)}
+button[aria-pressed=true]{outline:2px solid #212529;outline-offset:3px}
+output{font-weight:bold}
+@media(max-width:760px){
+ header,.lineup,footer{flex-direction:column;gap:1.2em}
+ header{padding-top:1em}
+ figure{width:min(87%,390px);margin:1.2em 0}
+ nav{gap:10px}
+}
+</style>
+<main>
+<section>
+<header><h1>shotface<span>.</span></h1><small>Waveshare &nbsp; 1.75C &nbsp; / &nbsp; AMOLED</small></header>
+<div class="lineup">
+<figure><div class="case"><div class="glass"><img src="faces/ready.png" alt="Shot timer at zero with sample coffee and steam temperatures"></div></div><figcaption><span>01</span> Machine on</figcaption></figure>
+<figure><div class="case"><div class="glass"><img id="brew" src="faces/brew0.png" alt="Extraction at 28.4 seconds"></div></div><figcaption><span>02</span> Brewing</figcaption></figure>
+<figure><div class="case"><div class="glass"><img src="faces/standby.png" alt="Standby clock at 07:42"></div></div><figcaption><span>03</span> Standby</figcaption></figure>
+</div>
+</section>
+<footer>
+<div>Brewing face · <output>White</output></div>
+<nav aria-label="Brewing face color"></nav>
+<a href="faces/result.png">View last shot</a>
+</footer>
+</main>
+<script>
+const finishes = {White:'ffffff',Blue:'bad8e4',Red:'d0223c',Yellow:'f9de58',Silver:'c1c5c7',Charcoal:'212529'};
+const nav=document.querySelector('nav');
+Object.entries(finishes).forEach(([name,color],i)=>{
+  const button=document.createElement('button');
+  button.title=name;
+  button.setAttribute('aria-label',name);
+  button.style.setProperty('--color','#'+color);
+  button.setAttribute('aria-pressed',String(!i));
+  button.onclick=()=>{
+    nav.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false');
+    button.setAttribute('aria-pressed','true');
+    document.querySelector('#brew').src='faces/brew'+i+'.png';
+    document.querySelector('output').textContent=name;
+  };
+  nav.append(button);
+});
+</script>
+</html>

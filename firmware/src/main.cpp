@@ -1,6 +1,10 @@
-// Shotface for M5Stack Core2. GATT field names follow pylamarzocco 2.6.0.
-// No Wi-Fi, cloud login, machine settings or actuation.
+// GATT field names follow pylamarzocco 2.6.0. No machine controls.
+#include <Arduino.h>
+#ifdef SHOTFACE_175C
+#include "waveshare.h"
+#else
 #include <M5Unified.h>
+#endif
 #include <NimBLEDevice.h>
 #include <ArduinoJson.h>
 #include <Preferences.h>
@@ -28,10 +32,13 @@ String status = "Unpaired";
 float &coffee = panel.coffee, &steam = panel.steam;
 bool &standby = panel.standby, &clockView = panel.clockView, &inspect = panel.inspect;
 bool fahrenheit = false;
-bool clockValid = false;
 Preferences design;
 uint8_t finish = 0;
+
+#ifndef SHOTFACE_175C
+bool clockValid = false;
 M5Canvas screen(&M5.Display);
+#endif
 
 void send(const char* text, size_t n) {
     Message msg{};
@@ -134,6 +141,9 @@ void bluetooth(void*) {
             command = Serial.readStringUntil('\n');
             command.trim();
         }
+#ifdef SHOTFACE_175C
+        if (wave::configure(command)) continue;
+#endif
         if (command == "forget") {
             prefs.clear();
             ESP.restart();
@@ -172,8 +182,12 @@ void apply(const Message& m) {
         int h, min, s;
         if (sscanf(m.text+5,"%d:%d:%d",&h,&min,&s)==3 &&
             h>=0 && h<24 && min>=0 && min<60 && s>=0 && s<60) {
+#ifdef SHOTFACE_175C
+            wave::setClock(h,min,s);
+#else
             M5.Rtc.setTime(m5::rtc_time_t(h,min,s));
             clockValid = true;
+#endif
             Serial.println("Clock set");
         }
         return;
@@ -193,6 +207,11 @@ void apply(const Message& m) {
     panel.accept(j,m.when);
 }
 
+bool showClock() {
+    return !timer.automatic && !timer.manual && !timer.cleaning && (clockView || (standby && !inspect));
+}
+
+#ifndef SHOTFACE_175C
 constexpr uint32_t ink=0x212529, crimson=0xd0223c, dim=0x555b60, line=0xcbd0d3;
 constexpr uint32_t finishes[] = {0xffffff,0xbad8e4,crimson,0xf9de58,0xc1c5c7,ink};
 void label(String text,int x,int y,uint32_t color=ink,float scale=1) {
@@ -206,10 +225,6 @@ String temp(float c) {
     if (!isfinite(c)) return "--";
     return String(fahrenheit ? c*1.8f+32 : c,1)+(fahrenheit?" F":" C");
 }
-bool showClock() {
-    return !timer.automatic && !timer.manual && !timer.cleaning && (clockView || (standby && !inspect));
-}
-
 void draw(uint32_t now) {
     screen.fillScreen(showClock() ? ink : 0xffffffU);
     screen.setTextDatum(middle_center);
@@ -267,29 +282,91 @@ void draw(uint32_t now) {
     }
     screen.pushSprite(0,0);
 }
+#else
+void updateRound(uint32_t now,bool changed) {
+    static uint32_t lastFrame=0, activity=0;
+    static int lastMinute=-2;
+    static bool first=true, wasClock=false, wasDim=false, wasBlank=false;
+    bool clock=showClock();
+    bool running=timer.automatic || timer.manual || timer.cleaning;
+    bool sleeping=clock && wave::blankIdle && now-activity>=900000;
+    auto action=wave::pressed(clock,now);
+    if (action!=dial::None) {
+        changed=true;
+        activity=now;
+        if (!sleeping) {
+            switch (action) {
+                case dial::Inspect: inspect=true; clockView=false; break;
+                case dial::ChangeFinish:
+                    finish=(finish+1)%6;
+                    design.putUChar("finish",finish);
+                    break;
+                case dial::ShowClock:
+                    if (!running) { clockView=true; inspect=false; }
+                    break;
+                case dial::ToggleUnits: fahrenheit=!fahrenheit; break;
+                case dial::TapTimer: timer.tap(now); break;
+                default: break;
+            }
+        }
+    }
+    clock=showClock();
+    running=timer.automatic || timer.manual || timer.cleaning;
+    if (running || clock!=wasClock || first) activity=now;
+    bool dim=now-activity>=90000;
+    bool blank=clock && wave::blankIdle && now-activity>=900000;
+    int minute=wave::minuteOfDay();
+    if (!first && clock==wasClock && wasDim==dim && wasBlank==blank && minute==lastMinute) {
+        if (running && now-lastFrame<100) return;
+        if (!running && !changed) return;
+    }
+    first=false;
+    lastFrame=now; lastMinute=minute; wasClock=clock; wasDim=dim; wasBlank=blank;
+    char timeText[12]="--:--";
+    if (minute>=0) snprintf(timeText,sizeof(timeText),"%02d:%02d",minute/60,minute%60);
+    const char *state=status=="Bluetooth" ? (standby ? "Standby" : "Bluetooth") : status.c_str();
+    wave::present({timeText,state,clock,fahrenheit,finish,minute<0 ? now/60000 : unsigned(minute),
+                   coffee,steam,timer.value(now),timer.cleaning,timer.automatic,timer.manual,
+                   timer.manualResult!=0,timer.lastShot!=0},blank,dim);
+}
+#endif
 } // namespace
 
 void setup() {
+#ifdef SHOTFACE_175C
+    Serial.begin(115200);
+    wave::begin();
+#else
     M5.begin();
+    Serial.begin(115200);
+#endif
     design.begin("appearance",false);
     finish = design.getUChar("finish",0)%6;
-    Serial.begin(115200);
     Serial.setTimeout(500);
+#ifndef SHOTFACE_175C
     clockValid = M5.Rtc.isEnabled() && !M5.Rtc.getVoltLow();
     screen.setPsram(true);
     screen.createSprite(320,240);
+#endif
     updates = xQueueCreate(16,sizeof(Message));
     xTaskCreate(bluetooth,"micra",10240,nullptr,1,nullptr);
 }
 
 void loop() {
+#ifndef SHOTFACE_175C
     static uint32_t previous = 0;
     M5.update();
+#endif
     Message m;
     bool changed=false;
     while (xQueueReceive(updates,&m,0)) { apply(m); changed=true; }
     uint32_t now=millis();
+    bool active=timer.automatic || timer.cleaning;
     timer.expire(now);
+    if (active && !timer.automatic && !timer.cleaning) changed=true;
+#ifdef SHOTFACE_175C
+    updateRound(now,changed);
+#else
     auto touch=M5.Touch.getDetail();
     if (touch.wasPressed() && touch.y < 240) {
         changed=true;
@@ -306,5 +383,6 @@ void loop() {
         draw(now);
         previous=now;
     }
+#endif
     delay(8);
 }

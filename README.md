@@ -1,27 +1,26 @@
 # Shotface
 
-A standalone touchscreen shot timer and standby clock for a La Marzocco Linea Micra. Both builds listen over Bluetooth Low Energy (BLE). They do not operate the machine. No permanent computer, Home Assistant, cloud account or internal wiring is required.
+A standalone touchscreen shot timer and standby clock for a La Marzocco Linea Micra. The primary build runs on the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** in its aluminum case. It listens directly over Bluetooth Low Energy (BLE). No permanent computer, Home Assistant, machine account or internal wiring is required. Shotface has no machine controls.
 
-**Prototype status** · The Core2 firmware compiles and both software paths have tests using synthetic events. Physical pairing, event timing, touchscreen behavior, Bluetooth range and cradle fit still need validation. Test your Micra before ordering parts if possible.
+![Shotface on the 1.75C, showing zero, a 28.4-second extraction and the standby clock](docs/shotface-175c.png)
 
-[Try the interactive demo](web/index.html) by opening the local file in a browser. Tap the dial once to start, again to stop. Tap the time to show the clock. Tap **shotface** to cycle [header colors](docs/blue.png). The mock readings stay in the browser. GitHub displays the source, so open the local copy.
+[Open the local 1.75C gallery](web/round.html) to try six face colors and see the last-shot screen. The example uses sample data and the same 466 × 466 pixel renderer as the firmware. The silver bezel is illustrative. Display brightness, reflections and physical scale will differ.
 
-![Shotface demo showing 28.4 seconds and sample boiler temperatures](docs/panel-800.png)
+## Build the round display
 
-## Choose a build
+1. Check the [parts and enclosure](hardware/README.md). Use a separate USB power source to keep the clock lit when the Micra is off.
+2. Follow the [build, USB setup and pairing guide](firmware/README.md). The clock can use a USB time setting or optional Wi-Fi time sync. Shot timing always uses Bluetooth and the ESP32 monotonic clock.
+3. Run the [bench checks](docs/validation.md). **Prototype** · Physical pairing, event timing, radio range, screen alignment, touch orientation and long-term clock behavior still need a real 1.75C and Micra.
 
-| | ESP32 · recommended for size | Raspberry Pi · recommended for visibility |
-|---|---|---|
-| Hardware | M5Stack Core2, 2-inch touch, built-in case | Pi 4B + Waveshare 4.3-inch DSI LCD with case |
-| Automatic timer | Native C++ BLE implementation, experimental | Python with pylamarzocco 2.6.0 |
-| Machine data | Coffee and steam temperatures when reported, last shot | Also brew setpoint, water status and last five confirmed shots |
-| Standby | Dimmed local RTC clock, set via USB | Clock and date from the operating system |
-| Start here | [Core2 setup](firmware/README.md) · [printable stand](hardware/core2-cradle.stl) | [Mac compatibility check and Pi setup](docs/pi.md) |
+The dial shows elapsed seconds, the last confirmed shot and coffee and steam temperatures when reported. A manual timer is available without a machine. Standby opens a dim clock. A lost link shows connection status because it cannot establish the machine's power state.
 
-**First decision** · Run the [Bluetooth check](docs/pi.md#check-the-micra-first) on a nearby Mac or Linux computer. A successful subscription only establishes support. Confirm that an actual extraction starts and stops the dial. Stop the computer reader before connecting the Core2. The machine may allow only one persistent Bluetooth client.
+If you already have a computer nearby, try the [Mac or Linux Bluetooth check](docs/pi.md#check-the-micra-first). Confirm that a real extraction starts and stops the dial. Close the computer reader before connecting the display. The machine may allow only one persistent client.
 
-[Parts, enclosure and design notes](hardware/README.md) · [Bench checklist and software tests](docs/validation.md) · [Clock preview](docs/clock.png)
+## Other builds
 
-Standby is a reported machine state. With mains power cut or the Bluetooth link lost, the clock shows a connection message instead. A dropped link is not proof that the machine is off. A separate power supply keeps the display running.
+- **M5Stack Core2** · [320 × 240 firmware](firmware/README.md#core2-alternative) and [Core2-only cradle](hardware/core2-cradle.stl).
+- **Raspberry Pi or Mac** · [Setup](docs/pi.md) and [interactive rectangular demo](web/index.html). The Python reader also supports setpoint, water status and five confirmed shots where available. Open the local HTML file and tap the dial to start and stop a simulated shot.
 
-The project is independent of La Marzocco, M5Stack and Strumento. Git history is local. Pairings, build caches and personal settings stay outside version control.
+[Changes for the 1.75C](docs/175c.md) · [Research and validation](docs/validation.md)
+
+This independent project is unaffiliated with La Marzocco, Waveshare, M5Stack and Strumento. Git history stays local. Pairings, personal settings and build caches are excluded.

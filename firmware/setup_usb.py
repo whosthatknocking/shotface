@@ -1,5 +1,7 @@
-"""Set the Core2 local clock, then optionally pair over the board's own radio."""
+"""Set the display clock, then optionally pair over the board's own radio."""
 import argparse
+from getpass import getpass
+import json
 import re
 import time
 
@@ -26,13 +28,33 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port",help="USB serial port from pio device list")
     parser.add_argument("--pair",action="store_true",help="Pair an unpaired display")
+    network = parser.add_mutually_exclusive_group()
+    network.add_argument("--wifi", metavar="POSIX_TZ", help="1.75C only. Prompt for Wi-Fi to sync time")
+    network.add_argument("--no-wifi", action="store_true", help="1.75C only. Remove Wi-Fi settings")
     args = parser.parse_args()
+    command = None
+    if args.wifi:
+        ssid = input("2.4 GHz Wi-Fi name: ")
+        password = getpass("Wi-Fi password: ")
+        if not 0 < len(ssid.encode()) <= 32 or len(password.encode()) > 63 or len(args.wifi) > 90:
+            parser.error("Check Wi-Fi name, password and POSIX time zone lengths.")
+        config = json.dumps(dict(ssid=ssid, password=password, tz=args.wifi), ensure_ascii=False)
+        command = f"network {config}\n".encode()
+        if len(command) > 512:
+            parser.error("Network configuration too long.")
+    elif args.no_wifi:
+        command = b"no-network\n"
     with serial.Serial(args.port,115200,timeout=0.25) as port:
         time.sleep(3)
         port.reset_input_buffer()
         port.write(time.strftime("time %H:%M:%S\n").encode())
         if responses(port,30,{"Clock set"})[0] != "Clock set":
             raise SystemExit("No clock confirmation. Check the board and port.")
+        if command:
+            port.write(command)
+            success = {"Network saved. Restart to apply.", "Network removed. Restart to apply."}
+            if responses(port, 30, success | {"Network settings rejected"})[0] not in success:
+                raise SystemExit("No network confirmation. Check the 1.75C firmware.")
         if not args.pair:
             return
         port.write(b"scan\n")
