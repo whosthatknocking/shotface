@@ -24,7 +24,7 @@ When prompted by the pairing command, use the **Linea Micra** section of [La Mar
 
 The probe checks the subscription and exits. Run **serve** and open [the live panel](http://127.0.0.1:8743/) to verify [a normal shot and standby](validation.md). A successful probe alone does not measure latency. Ctrl-C releases the connection. The server binds only to loopback. Its only routes serve the UI and read-only server-sent events. No cloud login is required.
 
-Unpaired mode still offers a clock and manual timer. For a simulation, use [the demo route](http://127.0.0.1:8743/?demo) or open the local HTML file. A paired server continues monitoring while a demo tab is open. Tap Coffee to change units, Steam to toggle the brew setpoint, Shots for the last five confirmed durations, and the top-right connection status to view the clock and date. Tap **linea micra** to cycle the header finish.
+Unpaired mode still offers a clock and manual timer. For a simulation, use [the demo route](http://127.0.0.1:8743/?demo) or open `web/index.html` from a local copy. A paired server continues monitoring while a demo tab is open. Tap Coffee to change units, Steam to toggle the brew setpoint, Shots for the last five confirmed durations, and the top-right connection status to view the clock and date. Tap **linea micra** to cycle the header finish.
 
 ## Deploy on the Pi
 

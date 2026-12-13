@@ -28,7 +28,7 @@ python firmware/setup_usb.py "$PORT" --pair
 
 The helper copies the computer's local date and time to the board, scans on the board and prompts for your machine's advertised address. Follow [La Marzocco’s Bluetooth instructions](https://www.lamarzocco.com/it/en/app/support/bluetooth-connection-setup/) when prompted. Close other BLE readers first. Only use `--pair` on an unpaired display. The machine pairing persists after reboot.
 
-**Bluetooth** confirms subscription. Check a normal extraction and standby before relying on the display. Pairing and field availability depend on the Micra firmware. The display will also work as a manual timer.
+The USB helper prints **Bluetooth** on subscription. The Device page reports **Connected**. Check a normal extraction and standby before relying on the display. Pairing and field availability depend on the Micra firmware. The display will also work as a manual timer.
 
 ### Clock and power
 
@@ -55,7 +55,7 @@ These gestures apply after startup on the 1.75C. Leave BOOT released during a no
 
 Allow about a third of a second for a single press. For a double press, press again within 320 ms of releasing the first press. Hold BOOT for at least 0.8 seconds. A single press or a screen tap on a blank display wakes it. Screen blanking keeps Bluetooth active. A hardware shutdown stops the program. An automatic shot or backflush wakes the screen and closes settings. During timing, brightness remains adjustable and the software blocks blanking and view changes. A physical power hold remains under hardware control.
 
-Tap a row to change its value. **Next** cycles pages. **Done** returns to the previous view. Settings close after a minute of inactivity. Changes persist across restarts.
+Tap an adjustable setting to cycle its values. The Bluetooth and battery rows are read-only. **Next** cycles pages. **Done** returns to the previous view. Settings close after a minute of inactivity. Changes persist across restarts.
 
 | Page | Available settings |
 |---|---|
@@ -67,11 +67,11 @@ When the board detects a battery, the standby clock and Device page show its rem
 
 ### Round controls
 
-- Tap the clock to open the dial. Tap the mode label at the top center to return when idle. A machine wake or new shot opens the dial.
+- Tap the clock to open the dial. Tap the mode label above the digits to return when idle. The dial shows elapsed seconds and boiler readings. Time of day, date and battery stay off the active dial. A machine wake or new shot opens the dial.
 - Tap the center to start or stop the manual timer. Automatic brewing and backflush take precedence. Last shot and manual result are separate. Restarting clears both.
-- Tap the temperatures to switch °C/°F. Dashes mean no reading. The red sweep stops at 60 seconds while the digits continue.
+- Tap the temperatures to switch °C/°F. Dashes mean no reading. The sweep stops at 60 seconds while the digits continue. It is white on the red face and red on the other finishes.
 - Tap the upper-left scale near the 20-second mark to cycle white, blue, red, yellow, silver and charcoal. The board remembers the finish.
-- The idle dial dims after 90 seconds. The standby clock uses low brightness, black pixels and a small position change each minute. To enable the Clock page's 15-minute blanking option over serial, send `sleep on` over serial and restart. The first tap wakes the clock. Send `sleep off` and restart to keep the clock visible. This blanks only the screen. The BLE worker remains active.
+- The idle dial dims after 90 seconds. The standby clock uses low brightness, black pixels and a small position change each minute. To enable 15-minute blanking, use the Clock page or send `sleep on` over serial and restart. The first tap wakes the clock. Send `sleep off` and restart to keep the clock visible. This blanks only the screen. The BLE worker remains active.
 
 ## Core2 alternative
 
@@ -90,7 +90,7 @@ The 320 × 240 version uses the Core2 RTC, USB time setting and six header color
 
 ## Diagnose
 
-Use a serial monitor at 115200 baud with newline termination. Commands include `scan` when disconnected, `pair AA:BB:CC:DD:EE:FF` with your selected device, `time HH:MM:SS` and `forget`. The last removes Shotface's machine pairing and restarts. Clear any Wi-Fi configuration separately. Settings are stored in NVS without flash encryption. Erase the board before transferring it. Keep credentials and memory dumps private.
+Use a serial monitor at 115200 baud with newline termination. On an unpaired display, use `scan` and `pair AA:BB:CC:DD:EE:FF` with your selected device. Use `time HH:MM:SS` to set the time or `forget` to remove the machine pairing and restart. Clear any Wi-Fi configuration separately. Settings are stored in NVS without flash encryption. Erase the board before transferring it. Keep credentials and memory dumps private.
 
 If pairing is rejected, confirm pairing mode, close other BLE clients and retry. After three connected failures, restart the board. To replace a saved pairing, send `forget` first and wait for the board to restart. A **Discovery failed** message means the board connected but could not list services. **Save failed** means the pairing could not be stored. If the device shows **No shot counter**, check compatibility using the [computer test](../docs/pi.md). Do not run both readers together.
 

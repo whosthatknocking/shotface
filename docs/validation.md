@@ -2,7 +2,7 @@
 
 ## Why choose local Bluetooth?
 
-[La Marzocco’s local mode announcement](https://home.lamarzoccousa.com/local-mode-smart-scheduling/) confirms BLE capability on the Micra. [Home Assistant’s integration](https://www.home-assistant.io/integrations/lamarzocco/) keeps a Bluetooth connection active for timely brewing events. Neither guarantees the notification stream on every firmware version.
+[La Marzocco’s local mode announcement](https://home.lamarzoccousa.com/local-mode-smart-scheduling/) confirms BLE capability on the Micra. [Home Assistant’s integration](https://www.home-assistant.io/integrations/lamarzocco/) can keep a Bluetooth connection active while the machine is on for timely brewing events. Neither guarantees the notification stream on every firmware version.
 
 The unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#bluetooth-shot-counter) documents the newer firmware’s shot counter, subscription replay, partial telemetry, possible single-client limit and cloud timing delay. Both Shotface implementations use BLE events, with local interpolation. The 30-second status refresh is independent of shot timing. Tenths of a second are display resolution. Timing accuracy is unmeasured.
 
@@ -46,16 +46,21 @@ The local suite passed. Tests use synthetic events and a simulated USB port. Phy
 | Both ESP32 targets | PlatformIO built separate images. The 1.75C uses the 32 MB layout and qio_opi libraries. GFX 1.7.0 supports the Arduino-ESP32 3.3.9 SPI API. |
 | Bluetooth | Reviewed the service lookup against [NimBLE 2.3.6](https://github.com/h2zero/NimBLE-Arduino/blob/2.3.6/src/NimBLEClient.cpp). Connections now explicitly populate the service cache. Simulated packets test split valve and time events, invalid values, clean cycles, missed updates and standby. No radio connection was attempted. |
 | Controls | Native tests exercise bounce, presses held at startup, short and double presses, holds, pending presses during a shot, timer priority, menu controls, dimming and wake. |
-| Display | The C++ renderer checks the round safe area, six finishes, all settings pages, charging and unavailable readings, clock drift positions, dates, leap day, New Year and time-zone conversion. |
+| Display | The C++ renderer checks the round safe area, six finishes, all settings pages, charging and unavailable readings, clock position shifts, dates, leap day, New Year and time-zone conversion. Active frames are compared pixel by pixel after changing the clock, AM/PM and battery inputs. |
 | Setup and Pi | USB tests exercise setup replies, selected addresses and pairing failures. Ten Python tests cover events, delayed polling and stream behavior. Chromium checks both galleries, the rectangular timer, simulated events and a real loopback stream. |
 | Documentation and hardware files | Local Markdown links and page assets resolve. The Core2 cradle was regenerated and compared with the checked-in STL. |
 
-To refresh the round gallery after changing the renderer, run the following after the suite succeeds. Add `--capture` to `tests/browser.py` separately to update the rectangular screenshots.
+### Refresh the previews
+
+Run these commands from the repository root after the suite succeeds. The first two regenerate the round screens and gallery screenshot. The third updates the rectangular examples.
 
 ```sh
 .local/dial --capture
 .venv/bin/python tests/round_browser.py --capture
+.venv/bin/python tests/browser.py --capture
 ```
+
+Check the [GitHub image gallery](gallery.md) and [interactive gallery](https://whosthatknocking.github.io/shotface/web/round.html) after deployment. Verify all six finishes, the last-shot link and the three settings pages. The dial should have no wall clock or battery gauge. Standby should show the time, date, status and sample battery percentage.
 
 To rebuild the checked-in font atlas from the project root, use the commands below, then repeat the renderer and firmware builds. The generator checks the source digest. The original build used FreeType 2.13.2.
 
@@ -67,7 +72,7 @@ curl -fLsS https://raw.githubusercontent.com/google/fonts/main/ofl/barlowsemicon
 
 ### Still requires hardware
 
-1. Confirm a centered dial, correct red color, no tearing and touch alignment on all four control regions. Hold a finger on the center and check that one press causes one action.
+1. Confirm a centered dial, correct red color, no tearing and touch alignment at the 20-second scale mark, mode label, digits and boiler readings. Hold a finger on the center and check that one press causes one action.
 2. Check the dimmer at 90 seconds, clock movement over a minute and optional blanking at 15 minutes. A tap should wake a blank screen. A brew must open the dial.
 3. Cycle USB power. Verify the unset clock offline and time recovery on configured Wi-Fi. Confirm that loss of internet during an extraction has no effect on the shot timer.
 4. Test both side buttons at idle, during a manual run and during an automatic shot. Verify that a PWR tap blanks only the display, a new shot wakes it and the first tap on a blank display cannot start a manual timer. Check that normal startup and hardware power behavior are intact.
