@@ -15,6 +15,28 @@ constexpr uint16_t ink=rgb(0x212529), red=rgb(0xd0223c), gray=rgb(0x575f64),
                    steel=rgb(0xc1c5c7), white=0xffff;
 constexpr uint16_t faces[] = {white,rgb(0xbad8e4),red,rgb(0xf9de58),steel,ink};
 
+struct Battery {
+    int percent=-1;
+    bool present=false, charging=false, known=false;
+    static Battery decode(int status,int direction,int level) {
+        if (status<0) return {};
+        if (!(status&8)) return {-1,false,false,true};
+        return {level>=0 && level<=100 ? level : -1,true,direction>=0 && (direction>>5)==1,true};
+    }
+    void label(char (&out)[24]) const {
+        if (!known) strcpy(out,"Unavailable");
+        else if (!present) strcpy(out,"No cell");
+        else if (percent<0) strcpy(out,"--%");
+        else snprintf(out,sizeof(out),"%s%d%%",charging?"+ ":"",percent);
+    }
+};
+
+struct Options {
+    unsigned page=0, finish=0, level=1;
+    bool fahrenheit=false, night=false, twelve=false, dayFirst=false, sleep=false;
+    bool configured=false, wifi=false, online=false;
+};
+
 struct View {
     const char *time, *status;
     bool clock, fahrenheit;
@@ -23,10 +45,13 @@ struct View {
     uint32_t ms;
     bool cleaning, automatic, manual, manualResult, lastShot;
     const char *date="";
+    Battery battery{};
+    const char *period="";
 };
 
 enum Action { None, Inspect, ChangeFinish, ShowClock, ToggleUnits, TapTimer };
 inline Action hit(int x,int y,bool clock) {
+    if (x<0 || y<0 || x>=size || y>=size) return None;
     int dx=x-mid, dy=y-mid;
     if (dx*dx+dy*dy >= mid*mid) return None;
     if (clock) return Inspect;
@@ -116,6 +141,53 @@ struct Canvas {
             snprintf(s,sizeof(s),"%.1f@%c",fahrenheit ? c*1.8f+32 : c,fahrenheit?'F':'C');
         text(s,x,401,Reading,fg);
     }
+    void menu(const Options &o,const char *link,Battery battery) {
+        for (int i=0;i<size*size;++i) pixels[i]=0;
+        const char *titles[]={"","DISPLAY","CLOCK","DEVICE"};
+        const char *colors[]={"White","Blue","Red","Yellow","Silver","Charcoal"};
+        const char *levels[]={"Low","Medium","High"};
+        text(titles[o.page],mid,73,Label,white,4);
+        stroke(210,89,256,89,4,red);
+        auto row=[&](int i,const char *name,const char *value) {
+            int y=135+i*64;
+            text(name,154,y,Label,steel);
+            text(value,307,y,width(value,Label)>150 ? Small : Label,white);
+            if (i<3) stroke(84,y+23,382,y+23,1,gray);
+        };
+        if (o.page==1) {
+            row(0,"Face",colors[o.finish]);
+            row(1,"Brightness",levels[o.level]);
+            row(2,"Units",o.fahrenheit?"@F":"@C");
+            row(3,"Night dim",o.night?"22 - 07":"Off");
+        } else if (o.page==2) {
+            row(0,"Time",o.twelve?"12 hour":"24 hour");
+            row(1,"Date",o.dayFirst?"13 Dec":"Dec 13");
+            row(2,"Blank after",o.sleep?"15 min":"Never");
+            row(3,"Connections","Device >");
+        } else {
+            char label[24]; battery.label(label);
+            row(0,"Bluetooth",strcmp(link,"Bluetooth")==0 ? "Connected" : link);
+            row(1,"Wi-Fi",!o.configured?"USB setup":!o.wifi?"Off":o.online?"Online":"Connecting");
+            row(2,"Battery",label);
+            row(3,"Wi-Fi setup","Use USB");
+        }
+        stroke(113,351,353,351,1,gray);
+        text("NEXT",163,397,Label,steel,2);
+        text("DONE",303,397,Label,white,2);
+    }
+    void gauge(Battery b,int x,int y,uint16_t color) {
+        char label[24]; b.label(label);
+        int w=width(label,Small);
+        int left=x-(w+40)/2;
+        stroke(left,y-7,left+24,y-7,2,color);
+        stroke(left,y+7,left+24,y+7,2,color);
+        stroke(left,y-7,left,y+7,2,color);
+        stroke(left+24,y-7,left+24,y+7,2,color);
+        stroke(left+27,y-2,left+27,y+2,2,color);
+        if (b.percent>0) for (int i=0;i<1+b.percent*17/100;++i)
+            stroke(left+4+i,y-3,left+4+i,y+3,2,color);
+        text(label,left+38+w/2,y+7,Small,color);
+    }
     void render(const View &v) {
         const unsigned f=v.finish%6;
         const uint16_t bg=v.clock ? 0 : faces[f];
@@ -127,11 +199,13 @@ struct Canvas {
             int x=mid+int(v.minute%5)*3-6, y=int((v.minute/5)%5)*3-6;
             bool dated=v.date[0]!=0;
             text("SHOTFACE",x,(dated?116:135)+y,Small,steel,5);
+            if (*v.period) text(v.period,x,(dated?148:169)+y,Small,steel,2);
             text(v.time,x,(dated?238:265)+y,Clock,white);
             if (dated) text(v.date,x,296+y,Reading,steel);
             int divider=(dated?331:303)+y;
             stroke(x-16,divider,x+16,divider,5,red);
-            text(v.status,x,divider+49,Label,steel,1);
+            text(v.status,x,divider+(v.battery.present?36:49),Label,steel,1);
+            if (v.battery.present) gauge(v.battery,x,divider+67,steel);
             return;
         }
         uint32_t tenths=v.ms/100;
@@ -139,6 +213,7 @@ struct Canvas {
         text("SHOTFACE",192,112,Small,fg,2);
         stroke(254,105,254,105,7,accent);
         text(v.time,297,112,Small,fg,1);
+        if (*v.period) text(v.period,297,133,Small,fg);
         const char *mode=v.cleaning?"BACKFLUSH":v.automatic?"BREWING":v.manual?"MANUAL":
             v.manualResult?"MANUAL RESULT":v.lastShot?"LAST SHOT":"SHOT TIMER";
         text(mode,mid,159,Label,v.automatic || v.manual ? accent : fg,3);
@@ -154,7 +229,8 @@ struct Canvas {
         stroke(mid,354,mid,398,1,muted);
         temperature("COFFEE",161,v.coffee,v.fahrenheit,fg,muted);
         temperature("STEAM",305,v.steam,v.fahrenheit,fg,muted);
-        stroke(213,430,253,430,5,accent);
+        if (v.battery.present) gauge(v.battery,mid,430,fg);
+        else stroke(213,430,253,430,5,accent);
     }
 };
 } // namespace dial

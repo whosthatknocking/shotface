@@ -36,7 +36,7 @@ def run():
     if args.wifi:
         ssid = input("2.4 GHz Wi-Fi name: ")
         password = getpass("Wi-Fi password: ")
-        if not 0 < len(ssid.encode()) <= 32 or len(password.encode()) > 63 or len(args.wifi) > 90:
+        if not 0 < len(ssid.encode()) <= 32 or len(password.encode()) > 63 or len(args.wifi.encode()) > 90:
             parser.error("Check Wi-Fi name, password and POSIX time zone lengths.")
         config = json.dumps(dict(ssid=ssid, password=password, tz=args.wifi), ensure_ascii=False)
         command = f"network {config}\n".encode()
@@ -58,7 +58,11 @@ def run():
         if not args.pair:
             return
         port.write(b"scan\n")
-        _, found = responses(port,12,{"Scan complete"})
+        scan, found = responses(port,12,{"Scan complete","Already paired"})
+        if scan == "Already paired":
+            raise SystemExit("Already paired. Omit --pair, or send forget over serial before pairing again.")
+        if scan != "Scan complete":
+            raise SystemExit("Scan timed out. Check the serial port and retry.")
         if not found:
             raise SystemExit("No Micra found. Check proximity, advertising and pairing state.")
         address = input("Enter your machine's listed Bluetooth address: ").strip().lower()
@@ -67,7 +71,8 @@ def run():
         input("Put that Micra in Bluetooth pairing mode, then press Return. ")
         port.write(f"pair {address}\n".encode())
         outcome, _ = responses(port,45,{"Bluetooth","Pair again","Check pairing",
-                                        "No shot counter","Subscribe failed","Offline"})
+                                        "No shot counter","Subscribe failed","Offline",
+                                        "Discovery failed","Save failed","Already paired"})
         if outcome != "Bluetooth":
             raise SystemExit("Subscription failed. Check the display and pairing instructions.")
 

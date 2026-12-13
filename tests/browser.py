@@ -31,9 +31,10 @@ with sync_playwright() as api:
         for _ in range(5):
             page.click("#finish")
         page.click("#face")
+        page.click("#clock")
         page.wait_for_timeout(230)
         page.click("#face")
-        assert page.inner_text("#count") == "04"
+        assert page.inner_text("#count") == "04" and not page.is_visible("#sleep")
         page.click("#units")
         assert "°F" in page.inner_text("#coffee")
         page.click("#info")
@@ -56,6 +57,9 @@ with sync_playwright() as api:
     assert page.inner_text("#heading").lower() == "brewing"
     page.evaluate('receive({link:"Bluetooth",mode:"BrewingMode",elapsed:null,history:[28.3]})')
     assert page.inner_text("#major") == "28"
+    page.click("#recent")
+    page.evaluate('receive({link:"Offline",elapsed:null,history:[28.3]})')
+    assert not page.is_visible("#history")
     # Smoke-test the loopback web server and actual event stream, with no
     # pairing file or radio. A server restart mustn't start the timer.
     with socket.socket() as sock:

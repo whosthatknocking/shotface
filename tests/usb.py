@@ -28,3 +28,25 @@ config = exchange(["--wifi", "UTC0"], b"Network saved. Restart to apply.\n")
 assert config.startswith(b"network ")
 assert json.loads(config[8:]) == dict(ssid="test-network", password='test "sample"', tz="UTC0")
 assert exchange(["--no-wifi"], b"Network removed. Restart to apply.\n") == b"no-network\n"
+
+
+def pairing(replies, inputs):
+    with patch.object(setup_usb.serial, "Serial") as serial, \
+            patch.object(setup_usb.time, "sleep"), \
+            patch("builtins.input", side_effect=inputs), \
+            patch.object(sys, "argv", ["setup_usb.py", "mock", "--pair"]):
+        port = serial.return_value.__enter__.return_value
+        port.readline.side_effect = [b"Clock set\n", *replies]
+        try:
+            setup_usb.run()
+        except SystemExit as error:
+            return str(error)
+        return [call.args[0] for call in port.write.call_args_list][1:]
+
+
+scan = [b"MICRA sample  11:22:33:44:55:66\n", b"Scan complete\n"]
+selection = ["11:22:33:44:55:66", ""]
+assert pairing([*scan, b"Bluetooth\n"], selection) == [b"scan\n", b"pair 11:22:33:44:55:66\n"]
+assert "Already paired" in pairing([b"Already paired\n"], [])
+assert "No matching" in pairing(scan, ["unlisted"])
+assert "Subscription failed" in pairing([*scan, b"Discovery failed\n"], selection)

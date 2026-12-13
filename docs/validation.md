@@ -24,43 +24,40 @@ These checks remain open. Use a normal coffee routine. Record observed results w
 
 If subscription is unsupported, manual timing still works. Check official firmware availability before considering another transport. Neither build infers pressure, flow, dose or yield from elapsed time.
 
-## Software checks
+## Repeatable software checks
 
-From the project root after installing the relevant dependencies, run
+Set up [the firmware environment](../firmware/README.md) and [the computer environment](pi.md#check-the-micra-first) from the project root. The checks use a C++17 compiler, zlib, Python and Chromium. No physical board, pairing file, or Micra is needed. The initial setup and first builds download dependencies.
 
 ```sh
-.venv/bin/python -m unittest discover -s tests
-PLATFORMIO_CORE_DIR="$PWD/.local/platformio" pio run -d firmware -e core2
-mkdir -p .local
-c++ -std=c++17 tests/timer.cpp -o .local/timer && .local/timer
-c++ -std=c++17 -I firmware/.pio/libdeps/core2/ArduinoJson/src tests/packets.cpp -o .local/packets && .local/packets
 .venv/bin/python -m pip install playwright
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.local/browsers"
 .venv/bin/python -m playwright install chromium
-.venv/bin/python tests/browser.py
+tests/check.sh
 ```
 
-For a uv environment use `uv pip install playwright` instead of the pip line. Add `--capture` to the browser test to refresh the screenshots. The optional CHROMIUM environment variable selects an installed browser executable.
+For a uv environment use `uv pip install --python .venv/bin/python playwright` instead of the pip command. Keep the browser path exported on later runs, or set `CHROMIUM` to an installed Chromium executable and skip the browser download. If the optional [CAD environment](../hardware/README.md#print-the-core2-cradle) is installed, the suite also regenerates the full cradle and the narrow fit sample under `.local` and compares the STL to the committed file.
 
-Local results on December 12, 2026 include a successful Core2 build, two passing native C++ test programs, seven passing Python tests and a passing Chromium run at 800 × 480, 480 × 320 and 1280 × 720. Browser checks include touch targets via clicks, six header selections, clock, fake shot events, a real loopback stream without a machine and clean shutdown. The STL was reloaded as a closed volume. These checks used no physical Micra, ESP32, Pi, or printer.
+### Audit results · December 13, 2026
 
-## 1.75C checks · December 13, 2026
+The local suite passed. Tests use synthetic events and a simulated USB port. Physical checks remain open.
 
-Local builds succeeded for waveshare175c and core2 with separate tool directories. The first 1.75C build exposed a change in the Arduino SPI API. GFX 1.7.0 supports the API used by Arduino-ESP32 3.3.9. The final link map includes the qio_opi libraries and the embedded font in flash. No physical display was flashed.
+| Area | What was verified |
+|---|---|
+| Both ESP32 targets | PlatformIO built separate images. The 1.75C uses the 32 MB layout and qio_opi libraries. GFX 1.7.0 supports the Arduino-ESP32 3.3.9 SPI API. |
+| Bluetooth | Reviewed the service lookup against [NimBLE 2.3.6](https://github.com/h2zero/NimBLE-Arduino/blob/2.3.6/src/NimBLEClient.cpp). Connections now explicitly populate the service cache. Simulated packets test split valve and time events, invalid values, clean cycles, missed updates and standby. No radio connection was attempted. |
+| Controls | Native tests exercise bounce, presses held at startup, short and double presses, holds, pending presses during a shot, timer priority, menu controls, dimming and wake. |
+| Display | The C++ renderer checks the round safe area, six finishes, all settings pages, charging and unavailable readings, clock drift positions, dates, leap day, New Year and time-zone conversion. |
+| Setup and Pi | USB tests exercise setup replies, selected addresses and pairing failures. Ten Python tests cover events, delayed polling and stream behavior. Chromium checks both galleries, the rectangular timer, simulated events and a real loopback stream. |
+| Documentation and hardware files | Local Markdown links and page assets resolve. The Core2 cradle was regenerated and compared with the checked-in STL. |
 
-The native dial test checks touch regions and every drawn pixel against a circular safe area. Samples cover six finishes, a long duration, unknown values, Fahrenheit, cleaning, standby drift and a lost connection. The gallery was checked at desktop and phone widths. The USB test uses a simulated serial port. The timer, event parser, seven Python tests and rectangular browser suite also passed.
-
-After following [firmware setup](../firmware/README.md), run these additional checks at the project root. The desktop renderer needs a C++17 compiler and zlib. Both browser tests use Playwright.
+To refresh the round gallery after changing the renderer, run the following after the suite succeeds. Add `--capture` to `tests/browser.py` separately to update the rectangular screenshots.
 
 ```sh
-PLATFORMIO_CORE_DIR="$PWD/.local/waveshare" pio run -d firmware -e waveshare175c
-PLATFORMIO_CORE_DIR="$PWD/.local/platformio" pio run -d firmware -e core2
-.venv-esp/bin/python tests/usb.py
-c++ -std=c++17 -Wall -Wextra tests/dial.cpp -lz -o .local/dial
 .local/dial --capture
 .venv/bin/python tests/round_browser.py --capture
 ```
 
-Omit both `--capture` flags for tests without rewriting the gallery images. To rebuild the checked-in font atlas from the project root, use the commands below, then repeat the renderer and firmware builds. The generator checks the source digest. The original build used FreeType 2.13.2.
+To rebuild the checked-in font atlas from the project root, use the commands below, then repeat the renderer and firmware builds. The generator checks the source digest. The original build used FreeType 2.13.2.
 
 ```sh
 curl -fLsS https://raw.githubusercontent.com/google/fonts/main/ofl/barlowsemicondensed/BarlowSemiCondensed-SemiBold.ttf -o .local/barlow.ttf
@@ -73,4 +70,7 @@ curl -fLsS https://raw.githubusercontent.com/google/fonts/main/ofl/barlowsemicon
 1. Confirm a centered dial, correct red color, no tearing and touch alignment on all four control regions. Hold a finger on the center and check that one press causes one action.
 2. Check the dimmer at 90 seconds, clock movement over a minute and optional blanking at 15 minutes. A tap should wake a blank screen. A brew must open the dial.
 3. Cycle USB power. Verify the unset clock offline and time recovery on configured Wi-Fi. Confirm that loss of internet during an extraction has no effect on the shot timer.
-4. Complete the Micra bench checklist above with and without Wi-Fi. Check Bluetooth reconnection, backflush behavior and temperature reporting. No physical timing accuracy or service life has been established.
+4. Test both side buttons at idle, during a manual run and during an automatic shot. Verify that a PWR tap blanks only the display, a new shot wakes it and the first tap on a blank display cannot start a manual timer. Check that normal startup and hardware power behavior are intact.
+5. Check the settings pages and persistence across reboot. Verify the night boundary at 22:00 and 07:00 and local date rollover in both date formats.
+6. On a battery-equipped board, compare the gauge to the vendor demo and check the charging indication as USB power changes. On a battery-free board, verify that no percentage appears. Check ESP32 operation on battery separately. Runtime is unmeasured.
+7. Complete the Micra bench checklist above with and without Wi-Fi. Check Bluetooth reconnection, backflush behavior and temperature reporting. No physical timing accuracy or service life has been established.

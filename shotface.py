@@ -3,7 +3,6 @@ import argparse
 import asyncio
 from contextlib import suppress
 import json
-import math
 import os
 from pathlib import Path
 import tempfile
@@ -19,14 +18,21 @@ WEB = Path(__file__).resolve().parent / "web"
 STALE = 8  # seconds without another brewing update
 
 
+def valid_temperature(value):
+    return value is not None and -50 <= value <= 250
+
+
 class Panel:
     def __init__(self, now=time.monotonic):
         self.now = now
         self.history = []
         self.listeners = set()
+        self.revision = 0
+        self.discard_result = False
         self.connection(False, "Searching")
 
     def connection(self, connected, reason="Reconnecting"):
+        self.revision += 1
         self.link = "Bluetooth" if connected else reason
         self.mode = None
         self.clear_readings()
@@ -41,6 +47,8 @@ class Panel:
         self.cleaning = False
 
     def set_mode(self, mode):
+        if mode != self.mode:
+            self.revision += 1
         self.mode = mode
         if mode == MachineMode.STANDBY:
             self.finish()
@@ -50,15 +58,20 @@ class Panel:
         if value.machine_mode is not None:
             self.set_mode(value.machine_mode)
         if self.mode != MachineMode.STANDBY:
-            if value.coffee_boiler_temperature is not None:
+            if valid_temperature(value.coffee_boiler_temperature):
                 self.coffee = value.coffee_boiler_temperature
-            if value.steam_boiler_temperature is not None:
+            if valid_temperature(value.steam_boiler_temperature):
                 self.steam = value.steam_boiler_temperature
         self.emit()
 
     def shot(self, event):
         now = self.now()
+        self.expire(now)
+        self.revision += 1
         if event.state == Brew.BREWING:
+            if event.timer_value is not None and not 0 <= event.timer_value < 3600:
+                return
+            self.discard_result = False
             self.mode = MachineMode.BREWING_MODE
             self.cleaning = False
             candidate = now - (event.timer_value or 0)
@@ -66,22 +79,29 @@ class Panel:
             self.updated = now
         elif event.state == Brew.BACKFLUSHING:
             self.finish()
+            self.mode = MachineMode.BREWING_MODE
+            self.discard_result = True
             self.cleaning = True
             self.updated = now
         else:
             # Only a confirmed duration goes into history. A flush can look
             # exactly like a shot until the stop packet arrives.
             duration = event.final_shot_time
-            if (event.state == Brew.BREWING_STOPPED and not self.cleaning
-                    and duration is not None and math.isfinite(duration) and duration > 0):
+            if event.state == Brew.FLUSHED:
+                self.discard_result = True
+            if (event.state == Brew.BREWING_STOPPED and not self.discard_result
+                    and duration is not None and 0 < duration < 3600):
                 self.history = [duration, *self.history[:4]]
             self.finish()
         self.emit()
 
-    def snapshot(self):
-        now = self.now()
+    def expire(self, now):
         if self.updated is not None and now - self.updated > STALE:
             self.finish()
+
+    def snapshot(self):
+        now = self.now()
+        self.expire(now)
         return dict(link=self.link, mode=self.mode, coffee=self.coffee, steam=self.steam,
                     target=self.target, water=self.water, history=self.history,
                     elapsed=None if self.start is None else now - self.start,
@@ -94,21 +114,31 @@ class Panel:
 
 async def refresh(panel, client):
     """Slow, optional status reads. Shot timing always comes from notifications."""
+    revision = panel.revision
     mode = await client.get_machine_mode()
-    if panel.start is None:
-        panel.set_mode(mode)
+    panel.expire(panel.now())
+    if panel.revision != revision or panel.start is not None or panel.cleaning:
+        return
+    panel.set_mode(mode)
+    panel.emit()
     if panel.mode != MachineMode.STANDBY:
-        panel.target = panel.water = None
+        revision = panel.revision
+        target = water = None
         with suppress(Exception):
             boilers = await client.get_boilers()
             for boiler in boilers:
-                if boiler.id == BoilerType.COFFEE:
-                    panel.target = float(boiler.target)
+                if boiler.id == BoilerType.COFFEE and valid_temperature(boiler.target):
+                    target = float(boiler.target)
+        if revision != panel.revision:
+            return
         with suppress(Exception):
             if await client.get_plumbed_in():
-                panel.water = "Mains"
+                water = "Mains"
             else:
-                panel.water = "OK" if await client.get_tank_status() else "Refill"
+                water = "OK" if await client.get_tank_status() else "Refill"
+        if revision != panel.revision:
+            return
+        panel.target, panel.water = target, water
     panel.emit()
 
 
@@ -211,7 +241,7 @@ def app_for(panel, config=None):
         try:
             while not stopping.is_set():
                 changed.clear()
-                payload = json.dumps(panel.snapshot())
+                payload = json.dumps(panel.snapshot(), allow_nan=False)
                 await stream.write(f"data: {payload}\n\n".encode())
                 with suppress(TimeoutError):
                     await asyncio.wait_for(changed.wait(), 1)

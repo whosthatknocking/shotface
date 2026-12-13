@@ -1,6 +1,7 @@
 #pragma once
 #include <stdio.h>
 #include <time.h>
+#include <string.h>
 
 // The USB fallback advances with uptime. A synchronized network clock wins.
 struct WallClock {
@@ -9,6 +10,13 @@ struct WallClock {
 
     bool set(const char *input,time_t uptime) {
         int h,m,s,year,month,day;
+        // Accept exactly HH:MM:SS and an optional complete ISO calendar date.
+        size_t n=strlen(input);
+        if (n!=8 && n!=19) return false;
+        for (size_t i=0;i<n;++i) {
+            char mark=i==2 || i==5 ? ':' : i==8 ? ' ' : i==13 || i==16 ? '-' : 0;
+            if (mark ? input[i]!=mark : input[i]<'0' || input[i]>'9') return false;
+        }
         char extra;
         int fields=sscanf(input,"%2d:%2d:%2d %4d-%2d-%2d%c",&h,&m,&s,&year,&month,&day,&extra);
         if ((fields!=3 && fields!=6) || h<0 || h>23 || m<0 || m>59 || s<0 || s>59)
@@ -25,7 +33,7 @@ struct WallClock {
             local.tm_sec=s;
             local.tm_isdst=-1;
             start=mktime(&local);
-            if (start==-1 || local.tm_mday!=day || local.tm_mon!=month-1) return false;
+            if (start==-1 || local.tm_mday!=day || local.tm_mon!=month-1 || local.tm_hour!=h || local.tm_min!=m) return false;
         }
         offset=start-uptime;
         dated=fields==6;
@@ -45,7 +53,21 @@ struct WallClock {
         return current%86400/60;
     }
 
-    static void formatDate(char (&out)[32],const tm &local) {
+    static const char* formatTime(char (&out)[12],int minute,bool twelve) {
+        if (minute<0) { strcpy(out,"--:--"); return ""; }
+        int hour=minute/60;
+        snprintf(out,sizeof(out),"%02d:%02d",twelve ? (hour+11)%12+1 : hour,minute%60);
+        return twelve ? (hour<12?"AM":"PM") : "";
+    }
+
+    static void formatDate(char (&out)[32],const tm &local,bool dayFirst=false) {
+        if (dayFirst) {
+            char weekday[16]={}, month[8]={};
+            strftime(weekday,sizeof(weekday),"%A",&local);
+            strftime(month,sizeof(month),"%b",&local);
+            snprintf(out,sizeof(out),"%s, %d %s",weekday,local.tm_mday,month);
+            return;
+        }
         size_t n=strftime(out,sizeof(out),"%A, %b ",&local);
         if (n) snprintf(out+n,sizeof(out)-n,"%d",local.tm_mday);
     }

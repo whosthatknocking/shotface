@@ -62,6 +62,20 @@ int main(int argc,char**) {
     assert(wall.set("23:59:59",100000));
     assert(wall.read(0,100001,local,dated)==0 && !dated);
     assert(!wall.set("23:59:59 2026-02-29",0));
+    assert(!wall.set("23:59:59 garbage",0));
+    assert(!wall.set("23:59:59 2026-12",0));
+    assert(!wall.set("02:30:00 2026-03-08",0)); // US Pacific spring gap
+    char clockText[12];
+    assert(std::string(WallClock::formatTime(clockText,0,true))=="AM");
+    assert(std::string(clockText)=="12:00");
+    assert(std::string(WallClock::formatTime(clockText,720,true))=="PM");
+    assert(std::string(clockText)=="12:00");
+    assert(!*WallClock::formatTime(clockText,-1,true) && std::string(clockText)=="--:--");
+    assert(!Battery::decode(-1,-1,-1).known);
+    assert(!Battery::decode(0x20,0,85).present);
+    assert(Battery::decode(8,0x40,255).percent==-1);
+    assert(Battery::decode(8,0x40,0).percent==0);
+    assert(Battery::decode(8,0x20,100).charging);
     assert(wall.set("23:59:59 2028-02-28",123));
     assert(wall.read(0,124,local,dated)==0 && dated);
     WallClock::formatDate(date,local);
@@ -78,17 +92,20 @@ int main(int argc,char**) {
     assert(wall.read(0,0,local,dated)==462 && dated);
     WallClock::formatDate(date,local);
     assert(std::string(date)=="Sunday, Dec 13");
+    WallClock::formatDate(date,local,true);
+    assert(std::string(date)=="Sunday, 13 Dec");
+    WallClock::formatDate(date,local);
     std::ifstream f("firmware/font.bin",std::ios::binary);
     Bytes atlas(std::istreambuf_iterator<char>(f),{});
     assert(atlas.size()>6*128*4);
     std::vector<uint16_t> pixels(size*size);
     Canvas c{pixels.data(),atlas.data()};
     assert(hit(0,0,true)==None && hit(233,233,true)==Inspect);
+    assert(hit(-32768,-32768,false)==None && hit(466,233,true)==None);
     assert(hit(180,110,false)==ChangeFinish && hit(285,110,false)==ShowClock);
     assert(hit(233,250,false)==TapTimer && hit(300,385,false)==ToggleUnits);
     View v{"07:42","Standby",true,false,0,462,93.1f,126.4f,0,false,false,false,false,false,date};
-    auto sample=[&](const std::string &name) {
-        c.render(v);
+    auto check=[&](const std::string &name) {
         auto background=pixels[0];
         for (int y=0;y<size;++y)
             for (int x=0;x<size;++x)
@@ -96,7 +113,20 @@ int main(int argc,char**) {
                     assert((x-mid)*(x-mid)+(y-mid)*(y-mid)<230*230);
         if (argc>1 && name!="") png(name,pixels.data());
     };
+    auto sample=[&](const std::string &name) { c.render(v); check(name); };
+    sample("");
+    v.battery=Battery::decode(8,0x40,86);
     sample("standby");
+    Options options;
+    options.finish=2;
+    options.configured=options.online=options.wifi=true;
+    for (options.page=1;options.page<=3;++options.page) {
+        c.menu(options,"Bluetooth",v.battery);
+        check("settings"+std::to_string(options.page));
+    }
+    options.page=3;
+    c.menu(options,"Subscribe failed",{});
+    check("");
     v.clock=false;
     sample("ready");
     v.automatic=true;
@@ -121,8 +151,10 @@ int main(int argc,char**) {
     v.clock=true;
     v.status="Subscribe failed";
     v.date="Wednesday, Sep 30";
+    v.period="PM";
+    v.battery=Battery::decode(8,0x20,100);
     for (v.minute=0;v.minute<25;++v.minute) sample("");
-    v.date="";
+    v.battery={}; v.period=""; v.date="";
     v.time="--:--";
     for (v.minute=0;v.minute<25;++v.minute) sample("");
 }

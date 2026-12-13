@@ -4,17 +4,21 @@ A standalone touchscreen shot timer and standby clock for a La Marzocco Linea Mi
 
 ![Shotface on the 1.75C, showing zero, a 28.4-second extraction in red and the standby clock with date](docs/shotface-175c.png)
 
-[Open the local 1.75C gallery](web/round.html) to try six face colors and see the last-shot screen. The example uses sample data and the same 466 × 466 pixel renderer as the firmware. The silver bezel is illustrative. Display brightness, reflections and physical scale will differ.
+[Open the local 1.75C gallery](web/round.html) to try six face colors, inspect the settings pages and see the last-shot screen. The gallery starts with a red brewing example. The device starts with a white face and remembers your choice. The example uses sample data and the same 466 × 466 pixel renderer as the firmware. The silver bezel is illustrative. Display brightness, reflections and physical scale will differ.
 
 ## Build the round display
 
 1. Check the [parts and enclosure](hardware/README.md). Use a separate USB power source to keep the clock lit when the Micra is off.
-2. Follow the [build, USB setup and pairing guide](firmware/README.md). The clock can use a USB time setting or optional Wi-Fi time sync. Shot timing always uses Bluetooth and the ESP32 monotonic clock.
+2. Follow the [build, USB setup and pairing guide](firmware/README.md). The clock can use a USB time setting or optional Wi-Fi time sync. Automatic timing uses Bluetooth events. Both automatic and manual timing use the ESP32 monotonic clock.
 3. Run the [bench checks](docs/validation.md). **Prototype** · Physical pairing, event timing, radio range, screen alignment, touch orientation and long-term clock behavior still need a real 1.75C and Micra.
 
 The dial shows elapsed seconds, the last confirmed shot and coffee and steam temperatures when reported. A manual timer is available without a machine. Standby opens a dim clock. A lost link shows connection status because it cannot establish the machine's power state.
 
 If you already have a computer nearby, try the [Mac or Linux Bluetooth check](docs/pi.md#check-the-micra-first). Confirm that a real extraction starts and stops the dial. Close the computer reader before connecting the display. The machine may allow only one persistent client.
+
+## Quick controls
+
+**PWR** blanks or wakes the screen. Double-press to change brightness. **BOOT** switches views. Double-press to start or stop the manual timer, or hold to open [settings](firmware/README.md#side-buttons-and-settings). Live shots take priority and wake a blanked display. A battery icon appears when the controller detects a cell. The example shows 86% charge.
 
 ## Other builds
 

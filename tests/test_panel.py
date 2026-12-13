@@ -50,6 +50,23 @@ class PanelTest(unittest.TestCase):
         self.assertIsNone(self.p.coffee)
         self.assertEqual(self.p.mode,"StandBy")
 
+    def test_nonfinite_and_delayed_cleaning_stop(self):
+        self.p.telemetry(BluetoothMachineTelemetry(coffee_boiler_temperature=float("nan"),
+                                                  steam_boiler_temperature=float("inf")))
+        self.event(BrewingUpdateGroup1Backflush=True)
+        self.event(BrewingUpdateGroup1Ev=False)
+        self.event(BrewingStoppedGroup1Time=42)
+        self.assertEqual(self.p.history, [])
+        self.assertIsNone(self.p.coffee)
+        self.assertIsNone(self.p.steam)
+        json.dumps(self.p.snapshot(), allow_nan=False)
+
+    def test_stale_without_browser(self):
+        self.event(BrewingStartedGroup1DoseIndex="0")
+        self.t += 10
+        self.event(BrewingStartedGroup1DoseIndex="1")
+        self.assertEqual(self.p.snapshot()["elapsed"], 0)
+
     def test_disconnect_and_bounded_history(self):
         for i in range(7):
             self.event(BrewingStoppedGroup1Time=i+20)
@@ -72,6 +89,29 @@ class IntegrationTest(unittest.IsolatedAsyncioTestCase):
         client.get_plumbed_in.return_value = True
         await sf.refresh(p,client)
         self.assertEqual(p.water,"Mains")
+
+    async def test_slow_poll_cannot_override_live_events(self):
+        p = sf.Panel()
+        client = AsyncMock()
+
+        async def slow_read():
+            p.shot(BluetoothBrewingData(started_dose_index="1").derive_state())
+            return sf.MachineMode.STANDBY
+
+        async def slow_boilers():
+            p.set_mode(sf.MachineMode.STANDBY)
+            return [SimpleNamespace(id=sf.BoilerType.COFFEE,target=93)]
+
+        client.get_machine_mode.side_effect = slow_read
+        await sf.refresh(p, client)
+        self.assertIsNotNone(p.start)
+        p.finish()
+        client.get_machine_mode.side_effect = None
+        client.get_machine_mode.return_value = sf.MachineMode.BREWING_MODE
+        client.get_boilers.side_effect = slow_boilers
+        await sf.refresh(p, client)
+        self.assertIsNone(p.target)
+        self.assertIsNone(p.water)
 
     async def test_subscription(self):
         p = sf.Panel()

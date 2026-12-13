@@ -30,8 +30,17 @@ nav{display:flex;gap:12px;align-items:center}
 button{border:1px solid #0002;width:30px;height:30px;border-radius:50%;cursor:pointer;background:var(--color)}
 button[aria-pressed=true]{outline:2px solid #212529;outline-offset:3px}
 output{font-weight:bold}
+details{margin:0 5% 3em;border-top:1px solid #21252936;padding:1.5em 0}
+summary{cursor:pointer;font-size:1.2em;font-weight:bold}
+details p{line-height:1.5;max-width:70ch}
+details .lineup{margin:2em auto}
+details figure{width:min(30%,310px)}
+details img{width:100%}
+details figcaption{margin-top:1em}
+a{color:#962034}
 @media(max-width:760px){
  header,.lineup,footer{flex-direction:column;gap:1.2em}
+ details figure{width:min(88%,310px)}
  header{padding-top:1em}
  figure{width:min(87%,390px);margin:1.2em 0}
  nav{gap:10px}
@@ -42,15 +51,26 @@ output{font-weight:bold}
 <header><h1>shotface<span>.</span></h1><small>Waveshare &nbsp; 1.75C &nbsp; / &nbsp; AMOLED</small></header>
 <div class="lineup">
 <figure><div class="case"><div class="glass"><img src="faces/ready.png" alt="Shot timer at zero with sample coffee and steam temperatures"></div></div><figcaption><span>01</span> Machine on</figcaption></figure>
-<figure><div class="case"><div class="glass"><img id="brew" src="faces/brew0.png" alt="Extraction at 28.4 seconds"></div></div><figcaption><span>02</span> Brewing</figcaption></figure>
-<figure><div class="case"><div class="glass"><img src="faces/standby.png" alt="Standby clock at 07:42 on Sunday, Dec 13"></div></div><figcaption><span>03</span> Standby</figcaption></figure>
+<figure><div class="case"><div class="glass"><img id="brew" src="faces/brew2.png" alt="Extraction at 28.4 seconds"></div></div><figcaption><span>02</span> Brewing</figcaption></figure>
+<figure><div class="case"><div class="glass"><img src="faces/standby.png" alt="Standby clock at 07:42 on Sunday, Dec 13 with 86% battery"></div></div><figcaption><span>03</span> Standby</figcaption></figure>
 </div>
 </section>
 <footer>
-<div>Brewing face · <output>White</output></div>
+<div>Brewing face · <output>Red</output></div>
 <nav aria-label="Brewing face color"></nav>
 <a href="faces/result.png">View last shot</a>
 </footer>
+<details>
+<summary>Side buttons and settings</summary>
+<p><b>PWR</b> · Press once to blank or wake the display. Double-press to cycle brightness. A long hold retains its hardware power function.</p>
+<p><b>BOOT</b> · Press once to switch between the clock and dial, twice to start or stop manual timing, or hold for settings. Automatic brewing wakes the display and takes priority.</p>
+<div class="lineup">
+<figure><img src="faces/settings1.png" alt="Red dial, medium brightness, Celsius, night dim off"><figcaption>Display</figcaption></figure>
+<figure><img src="faces/settings2.png" alt="24-hour time, month first, no automatic blanking"><figcaption>Clock</figcaption></figure>
+<figure><img src="faces/settings3.png" alt="Bluetooth connected, Wi-Fi online and battery at 86 percent"><figcaption>Device</figcaption></figure>
+</div>
+<p>These are example readings. On the display, tap a setting to change it, Next to change pages or Done to exit. A plus sign beside the battery percentage means charging.</p>
+</details>
 </main>
 <script>
 const finishes = {White:'ffffff',Blue:'bad8e4',Red:'d0223c',Yellow:'f9de58',Silver:'c1c5c7',Charcoal:'212529'};
@@ -60,7 +80,7 @@ Object.entries(finishes).forEach(([name,color],i)=>{
   button.title=name;
   button.setAttribute('aria-label',name);
   button.style.setProperty('--color','#'+color);
-  button.setAttribute('aria-pressed',String(!i));
+  button.setAttribute('aria-pressed',String(i===2));
   button.onclick=()=>{
     nav.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false');
     button.setAttribute('aria-pressed','true');

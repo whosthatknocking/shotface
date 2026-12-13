@@ -4,7 +4,7 @@ USD listings checked December 12, 2026. Confirm the revision, local availability
 
 ## Selected display · Waveshare 1.75C
 
-Choose the [ESP32-S3-Touch-AMOLED-1.75C](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm). Waveshare lists **33692** without battery and **33691** with battery in its [hardware guide](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C). For a stationary clock, my choice is 33692 with a USB-C data cable and independent USB supply. Both target the same board firmware. The display, capacitive touch, BLE radio and aluminum enclosure are integrated. No separate ESP32 or printed back is needed.
+Choose the [ESP32-S3-Touch-AMOLED-1.75C](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm). Waveshare lists **33692** without battery and **33691** with battery in its [hardware guide](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C). Check the SKU on the package. Both use the same firmware. The 33691 build can show the battery percentage and charging state. Plan for a USB-C data cable and an independent USB supply for continuous use with either version. The display, capacitive touch, BLE radio and aluminum enclosure are integrated. No separate ESP32 or printed back is needed.
 
 The round 466 × 466 screen works well as a compact instrument. It leaves less space for secondary readings than the Pi setup. The layout prioritizes elapsed time, coffee and steam. [Compare all six face colors](../web/round.html) and [check the pin map](../docs/175c.md).
 
@@ -23,7 +23,7 @@ The [Waveshare aluminum PI4-CASE-LCD-3.5](https://www.waveshare.com/pi4-case-lcd
 
 ## How the design was chosen
 
-The [Micra product photos](https://lamarzoccousa.com/home-products/espresso-machines/linea-micra/) pair a black paddle panel with bright trim, small gauge faces and red accents. The [Strumento gallery](https://felixrieseberg.github.io/strumento/) shows the legibility of a circular sweep and cream lettering. Shotface uses a 270° scale with a short red hand that keeps the center clear for elapsed time. The gauge measures seconds only. No pressure or flow values are inferred.
+The [Micra product photos](https://lamarzoccousa.com/home-products/espresso-machines/linea-micra/) pair a black paddle panel with bright trim, small gauge faces and red accents. The [Strumento gallery](https://felixrieseberg.github.io/strumento/) shows the legibility of a circular sweep and cream lettering. Shotface uses a 270° scale with a short red hand that keeps the center clear for elapsed time. The outer scale measures seconds only. No pressure or flow values are inferred.
 
 The [US product page](https://lamarzoccousa.com/home-products/espresso-machines/linea-micra/) supplies the palette. Its rendered page background is #FFFFFF, heading text #212529 and primary button #D0223C. The active face uses those values directly. The 1.75C clock uses white on black. The dial uses Barlow Semi Condensed. Tap **shotface** to cycle the round face or rectangular header through white, light blue, red, yellow, silver and charcoal. Blue #BAD8E4, yellow #F9DE58 and silver #C1C5C7 are visual approximations from the gallery. These are screen themes, not paint specifications or a claim of current finish availability. The ESP32 rounds colors to the display format. The browser adds a detailed lower strip. The Core2 dedicates that strip to the two boiler readings. The arc fills through 60 seconds. The number continues beyond one minute.
 

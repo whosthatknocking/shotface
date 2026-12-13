@@ -2,12 +2,13 @@
 
 ## Check the Micra first
 
-Use a nearby Bluetooth-capable Mac or Linux computer. Install Python 3.13 or 3.14. On this Mac the Homebrew interpreter is available at `/opt/homebrew/bin/python3`. On Raspberry Pi OS use `python3` after checking its version. With uv installed, the following works from the project root.
+Use a nearby Bluetooth-capable Mac or Linux computer. Install Python 3.13 or 3.14. On Raspberry Pi OS use `python3` after checking its version. With uv installed, the following works from the project root.
 
 ```sh
 cd ~/Workspace/shotface
+export UV_CACHE_DIR="$PWD/.local/uv"
 uv venv --python 3.14 .venv
-uv pip install -r requirements.txt
+uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python shotface.py scan
 ```
 

@@ -44,6 +44,7 @@ function receive(next) {
     }
     if (previous.mode !== data.mode || previous.link !== data.link || automatic !== null || data.cleaning) {
         inspecting = sleeping = false;
+        el("history").hidden = true;
     }
     if (previous.elapsed !== null && automatic === null && data.history.length) manualResult = null;
     update();
@@ -125,7 +126,10 @@ el("face").onclick = () => {
     }
     update();
 };
-el("clock").onclick = () => { sleeping = true; inspecting = false; update(); };
+el("clock").onclick = () => {
+    if (manual !== null || automatic !== null || data.cleaning) return;
+    sleeping = true; inspecting = false; update();
+};
 el("sleep").onclick = () => { sleeping = false; inspecting = true; update(); };
 el("units").onclick = () => { fahrenheit = !fahrenheit; update(); };
 el("info").onclick = () => { showTarget = !showTarget; update(); };

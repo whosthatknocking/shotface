@@ -18,7 +18,9 @@ constexpr char PAIR[] = "0c0b7847-e12b-09a8-b04b-8e0922a9abab";
 constexpr char AUTH[] = "0d0b7847-e12b-09a8-b04b-8e0922a9abab";
 constexpr char EVENTS[] = "0e0b7847-e12b-09a8-b04b-8e0922a9abab";
 
+enum class Source : uint8_t { Event, Poll, Link, Clock };
 struct Message {
+    Source source;
     uint32_t when;
     char text[516];
 };
@@ -31,26 +33,29 @@ Timer& timer = panel.timer;
 String status = "Unpaired";
 float &coffee = panel.coffee, &steam = panel.steam;
 bool &standby = panel.standby, &clockView = panel.clockView, &inspect = panel.inspect;
-bool fahrenheit = false;
 Preferences design;
-uint8_t finish = 0;
 
 #ifndef SHOTFACE_175C
+bool fahrenheit = false;
+uint8_t finish = 0;
 bool clockValid = false;
 M5Canvas screen(&M5.Display);
 #endif
 
-void send(const char* text, size_t n) {
+void send(const char* text, size_t n, Source source=Source::Event) {
+    while (n && *text==0) { ++text; --n; }
+    if (!n) return;
     Message msg{};
     if (n >= sizeof(msg.text)) return;
+    msg.source=source;
     msg.when = millis();
     memcpy(msg.text, text, n);
-    xQueueSend(updates, &msg, 0);
+    xQueueSend(updates, &msg, source==Source::Event ? 0 : pdMS_TO_TICKS(200));
 }
 
 void link(const char* label) {
     Serial.println(label);
-    send(label, strlen(label));
+    send(label, strlen(label),Source::Link);
 }
 
 void notify(Characteristic*, uint8_t* bytes, size_t n, bool) {
@@ -74,7 +79,7 @@ bool readMode(Characteristic* reader) {
     if (strcmp(name,"StandBy") && strcmp(name,"BrewingMode") && strcmp(name,"EcoMode")) return false;
     char buffer[64];
     snprintf(buffer, sizeof(buffer), "{\"MachineMode\":\"%s\"}", name);
-    send(buffer, strlen(buffer));
+    send(buffer, strlen(buffer),Source::Poll);
     return true;
 }
 
@@ -95,6 +100,9 @@ bool connectMicra(const String& address, bool pairing) {
     }
     if (!address.length()) { Serial.println("Scan complete"); return false; }
     if (!selected || !client->connect(selected)) { link("Offline"); return false; }
+    // NimBLE 2.3.6 getServices() only returns the cache. Populate it once
+    // per connection before looking up characteristics. Refresh invalidates handles.
+    if (client->getServices(true).empty()) { link("Discovery failed"); return false; }
     String token;
     if (pairing) {
         auto pairingChar = findChar(PAIR);
@@ -117,8 +125,11 @@ bool connectMicra(const String& address, bool pairing) {
     skipReplay = true;
     if (!stream->subscribe(true,notify)) { link("Subscribe failed"); return false; }
     if (pairing) {
-        prefs.putString("key",token);
-        prefs.putString("address",address);
+        if (!prefs.putString("key",token) || !prefs.putString("address",address)) {
+            prefs.clear();
+            link("Save failed");
+            return false;
+        }
     }
     link("Bluetooth");
     return true;
@@ -128,6 +139,7 @@ void bluetooth(void*) {
     NimBLEDevice::init("Shotface");
     NimBLEDevice::setMTU(517);
     client = NimBLEDevice::createClient();
+    if (!client) { link("BLE unavailable"); vTaskDelete(nullptr); return; }
     client->setConnectTimeout(7000);
     prefs.begin("shotface", false);
     String saved = prefs.getString("address");
@@ -145,18 +157,24 @@ void bluetooth(void*) {
         if (wave::configure(command)) continue;
 #endif
         if (command == "forget") {
-            prefs.clear();
-            ESP.restart();
+            if (prefs.clear()) ESP.restart();
+            else Serial.println("Forget failed");
         }
-        if (command.startsWith("time ")) send(command.c_str(),command.length());
+        if (command.startsWith("time ")) send(command.c_str(),command.length(),Source::Clock);
         if (connected && !client->isConnected()) {
             connected = false;
             link("Offline");
             retry = millis()+3000;
         }
-        if (command == "scan" && !connected) connectMicra("",false);
+        if (command == "scan") {
+            if (connected || saved.length()) Serial.println("Already paired");
+            else connectMicra("",false);
+        }
         bool pair = command.startsWith("pair ") && command.length() == 22;
-        if (pair && connected) Serial.println("Send forget before pairing again");
+        if (pair && (connected || saved.length())) {
+            Serial.println("Already paired");
+            pair=false;
+        }
         if (!connected && (pair || (saved.length() && failures < 3 && int32_t(millis()-retry)>=0))) {
             connected = connectMicra(pair ? command.substring(5) : saved, pair);
             if (connected) {
@@ -178,7 +196,7 @@ void bluetooth(void*) {
 }
 
 void apply(const Message& m) {
-    if (!strncmp(m.text,"time ",5)) {
+    if (m.source==Source::Clock) {
 #ifdef SHOTFACE_175C
         if (wave::wall.set(m.text+5,esp_timer_get_time()/1000000))
             Serial.println("Clock set");
@@ -193,26 +211,21 @@ void apply(const Message& m) {
 #endif
         return;
     }
-    if (m.text[0]!='{' && m.text[0]!=' ' && m.text[0]!='\n') {
-        if (status != m.text) inspect = clockView = false;
+    if (m.source==Source::Link) {
+        if (status != m.text && !timer.manual) inspect = clockView = false;
         status = m.text;
-        if (status!="Bluetooth") {
-            standby = true;
-            timer.cancelAuto();
-            coffee = steam = NAN;
-        }
+        if (status!="Bluetooth") panel.offline();
         return;
     }
+    // A slow status read can finish after a newer live shot notification.
+    if (m.source==Source::Poll && (timer.automatic || timer.cleaning)) return;
     JsonDocument j;
     if (deserializeJson(j,m.text)) return;
     panel.accept(j,m.when);
 }
 
-bool showClock() {
-    return !timer.automatic && !timer.manual && !timer.cleaning && (clockView || (standby && !inspect));
-}
-
 #ifndef SHOTFACE_175C
+bool showClock() { return panel.showClock(); }
 constexpr uint32_t ink=0x212529, crimson=0xd0223c, dim=0x555b60, line=0xcbd0d3;
 constexpr uint32_t finishes[] = {0xffffff,0xbad8e4,crimson,0xf9de58,0xc1c5c7,ink};
 void label(String text,int x,int y,uint32_t color=ink,float scale=1) {
@@ -239,7 +252,7 @@ void draw(uint32_t now) {
         screen.setTextSize(1.6);
         screen.setTextColor(0xffffffU);
         screen.drawString(clock,160,109);
-        label(status=="Bluetooth" ? (standby ? "Standby" : "Bluetooth") : status,160,184,0xffffffU,1.25);
+        label(status=="Bluetooth" ? (standby && panel.modeKnown ? "Standby" : "Bluetooth") : status,160,184,0xffffffU,1.25);
         label(clockValid ? "Tap for timer" : "Set clock via USB",160,215,line);
     } else {
         if (M5.Display.getBrightness()!=145) M5.Display.setBrightness(145);
@@ -285,55 +298,38 @@ void draw(uint32_t now) {
 }
 #else
 void updateRound(uint32_t now,bool changed) {
-    static uint32_t lastFrame=0, activity=0;
-    static int lastMinute=-2, lastDay=-1;
-    static bool first=true, wasClock=false, wasDim=false, wasBlank=false;
-    bool clock=showClock();
-    bool running=timer.automatic || timer.manual || timer.cleaning;
-    bool sleeping=clock && wave::blankIdle && now-activity>=900000;
-    auto action=wave::pressed(clock,now);
-    if (action!=dial::None) {
+    static uint32_t lastFrame=0;
+    static int lastMinute=-2, lastDay=-1, lastBrightness=-1;
+    static bool wasRunning=false;
+    auto &ui=wave::controlsUI;
+    auto &o=ui.options;
+    const auto old=o;
+    if (ui.update(panel,now,digitalRead(wave::powerPin)==HIGH,
+                  digitalRead(wave::bootPin)==LOW,wave::pressed(now))) {
+        wave::saveChanges(design,old);
         changed=true;
-        activity=now;
-        if (!sleeping) {
-            switch (action) {
-                case dial::Inspect: inspect=true; clockView=false; break;
-                case dial::ChangeFinish:
-                    finish=(finish+1)%6;
-                    design.putUChar("finish",finish);
-                    break;
-                case dial::ShowClock:
-                    if (!running) { clockView=true; inspect=false; }
-                    break;
-                case dial::ToggleUnits: fahrenheit=!fahrenheit; break;
-                case dial::TapTimer: timer.tap(now); break;
-                default: break;
-            }
-        }
     }
-    clock=showClock();
-    running=timer.automatic || timer.manual || timer.cleaning;
-    if (running || clock!=wasClock || first) activity=now;
-    bool dim=now-activity>=90000;
-    bool blank=clock && wave::blankIdle && now-activity>=900000;
+    o.online=o.wifi && WiFi.status()==WL_CONNECTED;
+    if (wave::sampleBattery(now) || o.online!=old.online) changed=true;
+
     tm local{};
     bool hasDate;
     int minute=wave::wall.read(time(nullptr),esp_timer_get_time()/1000000,local,hasDate);
     int day=hasDate ? local.tm_year*366+local.tm_yday : -1;
-    if (!first && clock==wasClock && wasDim==dim && wasBlank==blank && minute==lastMinute && day==lastDay) {
+    int light=ui.brightness(panel,minute,now);
+    bool running=panel.running(), clock=panel.showClock();
+    if (running==wasRunning && light==lastBrightness && day==lastDay && minute==lastMinute) {
         if (running && now-lastFrame<100) return;
-        if (!running && !changed) return;
+        if (!running && !changed && (minute>=0 || now-lastFrame<60000)) return;
     }
-    first=false;
-    lastFrame=now; lastMinute=minute; wasClock=clock; wasDim=dim; wasBlank=blank;
-    lastDay=day;
-    char timeText[12]="--:--", dateText[32]={};
-    if (clock && hasDate) WallClock::formatDate(dateText,local);
-    if (minute>=0) snprintf(timeText,sizeof(timeText),"%02d:%02d",minute/60,minute%60);
-    const char *state=status=="Bluetooth" ? (standby ? "Standby" : "Bluetooth") : status.c_str();
-    wave::present({timeText,state,clock,fahrenheit,finish,minute<0 ? now/60000 : unsigned(minute),
+    lastFrame=now; lastMinute=minute; lastDay=day; lastBrightness=light; wasRunning=running;
+    char timeText[12], dateText[32]={};
+    if (clock && hasDate) WallClock::formatDate(dateText,local,o.dayFirst);
+    auto period=WallClock::formatTime(timeText,minute,o.twelve);
+    const char *state=status=="Bluetooth" && standby && panel.modeKnown ? "Standby" : status.c_str();
+    wave::present({timeText,state,clock,o.fahrenheit,o.finish,minute<0 ? now/60000 : unsigned(minute),
                    coffee,steam,timer.value(now),timer.cleaning,timer.automatic,timer.manual,
-                   timer.manualResult!=0,timer.lastShot!=0,dateText},blank,dim);
+                   timer.manualResult!=0,timer.lastShot!=0,dateText,wave::battery,period},status.c_str(),light);
 }
 #endif
 } // namespace
@@ -347,15 +343,18 @@ void setup() {
     Serial.begin(115200);
 #endif
     design.begin("appearance",false);
-    finish = design.getUChar("finish",0)%6;
     Serial.setTimeout(500);
-#ifndef SHOTFACE_175C
+#ifdef SHOTFACE_175C
+    wave::loadOptions(design);
+#else
+    finish = design.getUChar("finish",0)%6;
     clockValid = M5.Rtc.isEnabled() && !M5.Rtc.getVoltLow();
     screen.setPsram(true);
     screen.createSprite(320,240);
 #endif
     updates = xQueueCreate(16,sizeof(Message));
-    xTaskCreate(bluetooth,"micra",10240,nullptr,1,nullptr);
+    if (!updates || xTaskCreate(bluetooth,"micra",10240,nullptr,1,nullptr)!=pdPASS)
+        status="BLE unavailable";
 }
 
 void loop() {
@@ -365,7 +364,7 @@ void loop() {
 #endif
     Message m;
     bool changed=false;
-    while (xQueueReceive(updates,&m,0)) { apply(m); changed=true; }
+    while (updates && xQueueReceive(updates,&m,0)) { apply(m); changed=true; }
     uint32_t now=millis();
     bool active=timer.automatic || timer.cleaning;
     timer.expire(now);
@@ -381,7 +380,7 @@ void loop() {
             finish = (finish+1)%6;
             design.putUChar("finish",finish);
         }
-        else if (touch.y<40 && !timer.manual && !timer.automatic) { clockView=true; inspect=false; }
+        else if (touch.y<40 && !panel.running()) { clockView=true; inspect=false; }
         else if (touch.y>=175) fahrenheit=!fahrenheit;
         else timer.tap(now);
     }

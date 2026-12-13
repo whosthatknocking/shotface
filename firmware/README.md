@@ -11,20 +11,22 @@ python3.11 -m venv .venv-esp
 source .venv-esp/bin/activate
 export PLATFORMIO_CORE_DIR="$PWD/.local/waveshare"
 export UV_CACHE_DIR="$PWD/.local/uv"
-python -m pip install platformio pyserial intelhex setuptools
-pio run -d firmware -e waveshare175c
+python -m pip install --cache-dir "$PWD/.local/pip" platformio pyserial intelhex setuptools
+firmware/build.sh waveshare175c
 pio device list
 ```
+
+The wrapper keeps packages and outputs in the project. A successful Waveshare build produces `.local/waveshare/build/waveshare175c/firmware.factory.bin` and its application image. The Core2 build uses `.local/platformio/build/core2/`. Use the matching upload command below.
 
 Close any serial monitors and substitute the actual USB serial port. Uploading replaces the factory application. Check the [vendor guide](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C) if the USB port does not appear. Run the device list again if the port changes after upload.
 
 ```sh
 PORT=/dev/cu.usbmodemEXAMPLE
-pio run -d firmware -e waveshare175c -t upload --upload-port "$PORT"
+firmware/build.sh waveshare175c -t upload --upload-port "$PORT"
 python firmware/setup_usb.py "$PORT" --pair
 ```
 
-The helper sets the computer's local time, scans on the board and prompts for your machine's advertised address. Follow [La Marzocco’s Bluetooth instructions](https://www.lamarzocco.com/it/en/app/support/bluetooth-connection-setup/) when prompted. Close other BLE readers first. Only use `--pair` on an unpaired display. The machine pairing persists after reboot.
+The helper copies the computer's local date and time to the board, scans on the board and prompts for your machine's advertised address. Follow [La Marzocco’s Bluetooth instructions](https://www.lamarzocco.com/it/en/app/support/bluetooth-connection-setup/) when prompted. Close other BLE readers first. Only use `--pair` on an unpaired display. The machine pairing persists after reboot.
 
 **Bluetooth** confirms subscription. Check a normal extraction and standby before relying on the display. Pairing and field availability depend on the Micra firmware. The display will also work as a manual timer.
 
@@ -42,13 +44,34 @@ python firmware/setup_usb.py "$PORT" --wifi 'PST8PDT,M3.2.0,M11.1.0'
 
 This enables network time through pool.ntp.org and time.google.com. Until the first successful sync, a fresh USB time setting is used if available. The BLE timer works independently of Wi-Fi and wall-clock changes. The helper confirms storage only. Check time on the screen after restart. To remove Wi-Fi settings run `python firmware/setup_usb.py "$PORT" --no-wifi` and restart.
 
+### Side buttons and settings
+
+These gestures apply after startup on the 1.75C. Leave BOOT released during a normal power-up. A hold during reset can select the board's download mode.
+
+| Button | Press once | Double-press | Hold |
+|---|---|---|---|
+| PWR | Blank or wake the display | Cycle low, medium and high brightness | Native hardware power function |
+| BOOT | Switch between dial and clock, or exit settings | Start or stop the manual timer | Open or close settings |
+
+Allow about a third of a second for a single press. For a double press, press again within 320 ms of releasing the first press. Hold BOOT for at least 0.8 seconds. A single press or a screen tap on a blank display wakes it. Screen blanking keeps Bluetooth active. A hardware shutdown stops the program. An automatic shot or backflush wakes the screen and closes settings. During timing, brightness remains adjustable and the software blocks blanking and view changes. A physical power hold remains under hardware control.
+
+Tap a row to change its value. **Next** cycles pages. **Done** returns to the previous view. Settings close after a minute of inactivity. Changes persist across restarts.
+
+| Page | Available settings |
+|---|---|
+| [Display](../web/faces/settings1.png) | Face, brightness, temperature units and optional night dimming from 22:00 to 07:00 local time. Night dimming applies to idle views with a known time. |
+| [Clock](../web/faces/settings2.png) | 12 or 24 hours, month or day first, automatic blanking after 15 minutes in clock view, and a shortcut to Device. |
+| [Device](../web/faces/settings3.png) | Bluetooth status, Wi-Fi status and battery estimate. Tap Wi-Fi to enable or disable a saved network. Use the USB helper above to enter or remove credentials. |
+
+When the board detects a battery, the dial and clock show its remaining percentage. A plus sign means charging. A missing percentage appears as `--%`. The Device page reports a missing cell or unavailable controller. Allow 30 seconds for changes to appear. Both [battery options](../hardware/README.md) share the same build.
+
 ### Round controls
 
 - Tap the clock to open the dial. Tap the time at upper right to return. A machine wake or new shot opens the dial.
 - Tap the center to start or stop the manual timer. Automatic brewing and backflush take precedence. Last shot and manual result are separate. Restarting clears both.
 - Tap the temperatures to switch °C/°F. Dashes mean no reading. The red sweep stops at 60 seconds while the digits continue.
 - Tap **SHOTFACE** at upper left to cycle white, blue, red, yellow, silver and charcoal. The board remembers the finish.
-- The idle dial dims after 90 seconds. The standby clock uses low brightness, black pixels and a small position change each minute. For a dark screen after 15 minutes in clock view, send `sleep on` over serial and restart. The first tap wakes the clock. Send `sleep off` and restart to keep the clock visible. This blanks only the screen. The BLE worker remains active.
+- The idle dial dims after 90 seconds. The standby clock uses low brightness, black pixels and a small position change each minute. To enable the Clock page's 15-minute blanking option over serial, send `sleep on` over serial and restart. The first tap wakes the clock. Send `sleep off` and restart to keep the clock visible. This blanks only the screen. The BLE worker remains active.
 
 ## Core2 alternative
 
@@ -56,10 +79,10 @@ Use the original ESP32 M5Stack Core2 with a separate PlatformIO directory. The A
 
 ```sh
 export PLATFORMIO_CORE_DIR="$PWD/.local/platformio"
-pio run -d firmware -e core2
+firmware/build.sh core2
 pio device list
 PORT=/dev/cu.usbserial-EXAMPLE
-pio run -d firmware -e core2 -t upload --upload-port "$PORT"
+firmware/build.sh core2 -t upload --upload-port "$PORT"
 python firmware/setup_usb.py "$PORT" --pair
 ```
 
@@ -69,10 +92,10 @@ The 320 × 240 version uses the Core2 RTC, USB time setting and six header color
 
 Use a serial monitor at 115200 baud with newline termination. Commands include `scan` when disconnected, `pair AA:BB:CC:DD:EE:FF` with your selected device, `time HH:MM:SS` and `forget`. The last removes Shotface's machine pairing and restarts. Clear any Wi-Fi configuration separately. Settings are stored in NVS without flash encryption. Erase the board before transferring it. Keep credentials and memory dumps private.
 
-If pairing is rejected, confirm pairing mode, close other BLE clients and retry. After three connected failures, restart the board or repeat explicit pairing. If the device shows **No shot counter**, check compatibility using the [computer test](../docs/pi.md). Do not run both readers together.
+If pairing is rejected, confirm pairing mode, close other BLE clients and retry. After three connected failures, restart the board. To replace a saved pairing, send `forget` first and wait for the board to restart. A **Discovery failed** message means the board connected but could not list services. **Save failed** means the pairing could not be stored. If the device shows **No shot counter**, check compatibility using the [computer test](../docs/pi.md). Do not run both readers together.
 
 ## Implementation
 
-A FreeRTOS worker handles connection, authentication, subscription and periodic machine mode reads. Incoming data crosses a bounded queue to the UI. The first subscription packet is discarded because the gateway may replay its last event. A late packet can advance the timer. An eight-second gap in brew events cancels an unconfirmed result. Telemetry availability, packet cadence and field formats need real-machine verification.
+A FreeRTOS worker explicitly discovers services on every new BLE connection before any characteristic lookup. It handles connection, authentication, subscription and periodic machine mode reads. Incoming data crosses a bounded queue to the UI. The first subscription packet is discarded because the gateway may replay its last event. Separate elapsed-time and valve-open packets can establish a late start within eight seconds of each other. A time value alone cannot start an idle timer. A late packet can advance the timer. An eight-second gap in brew events cancels an unconfirmed result. Telemetry availability, packet cadence and field formats need real-machine verification.
 
 The field names and BLE behavior follow [pylamarzocco 2.6.0](https://pypi.org/project/pylamarzocco/2.6.0/). Its [MIT notice](PYLAMARZOCCO-LICENSE.txt) is included. Shotface does not embed the Strumento firmware.
