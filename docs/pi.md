@@ -42,6 +42,8 @@ Leave the Micra powered on and close the app. From a private terminal on the com
 
 Enter your app username and password at the prompts. Password input is hidden. Keep credentials out of command arguments, chat, files and logs. This option requires internet access during setup. It uses the unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#obtaining-the-bluetooth-token) to register a fresh client, sign in to La Marzocco and list linked devices. If sign-in is rejected, Shotface has not yet checked the machine list. After sign-in, Shotface requires one serial number matching the selected Micra's Bluetooth name. If the account has no matching key, check the linked machine in the official app.
 
+If account setup stops, check the stage and status in Terminal. **HTTP 401** means the service could not authenticate the request. **HTTP 403** means it denied access. Neither identifies the exact cause. A pending policy notice has a separate message. Review any notices in the official app before retrying. For troubleshooting, share only the stage and status code.
+
 Shotface reads the machine mode over Bluetooth before saving the address and pairing key in the same private file as direct pairing. Account credentials and the client registration key are not saved locally. A failed verification leaves any previous pairing intact. After success, run `.venv/bin/python shotface.py probe` and then `.venv/bin/python shotface.py serve`. The computer pairing does not configure the ESP32.
 
 ## Deploy on the Pi

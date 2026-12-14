@@ -14,7 +14,7 @@ import time
 import uuid
 import warnings
 
-from aiohttp import ClientSession, web
+from aiohttp import ClientSession, TraceConfig, web
 from pylamarzocco import LaMarzoccoBluetoothClient as Client, LaMarzoccoCloudClient
 from pylamarzocco.const import BluetoothBrewingState as Brew, BoilerType, MachineMode
 from pylamarzocco.exceptions import AuthFail, BluetoothAuthenticationFailed, PolicyAcceptanceRequired
@@ -184,12 +184,22 @@ async def account_token(device):
     if not username or not password:
         raise PairingError("Sign-in cancelled. Both fields are required.")
 
+    # The SDK raises AuthFail for both 401 and 403. Keep only the status code.
+    status = None
+
+    async def record_status(_session, _context, params):
+        nonlocal status
+        status = params.response.status
+
+    trace = TraceConfig()
+    trace.on_request_end.append(record_status)
+
     # The SDK may include device details in logs for unrecognized account entries.
     previous = logging.root.manager.disable
     logging.disable(logging.CRITICAL)
     stage = "Client registration"
     try:
-        async with asyncio.timeout(45), ClientSession() as session:
+        async with asyncio.timeout(45), ClientSession(trace_configs=[trace]) as session:
             cloud = LaMarzoccoCloudClient(
                 username=username, password=password, client=session,
                 installation_key=generate_installation_key(str(uuid.uuid4())))
@@ -201,6 +211,12 @@ async def account_token(device):
     except PolicyAcceptanceRequired:
         raise PairingError("Review the pending policy in the La Marzocco app first.") from None
     except AuthFail:
+        if status == 401:
+            raise PairingError(f"{stage} failed (HTTP 401). La Marzocco could not authenticate "
+                               "the request.") from None
+        if status == 403:
+            raise PairingError(f"{stage} failed (HTTP 403). La Marzocco denied access. "
+                               "Check the app for account notices.") from None
         raise PairingError(f"{stage} was rejected by La Marzocco. Check access in the app.") from None
     except Exception as error:
         raise PairingError(f"{stage} failed ({type(error).__name__}). "

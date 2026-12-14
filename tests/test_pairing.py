@@ -84,6 +84,29 @@ class PairingTests(unittest.IsolatedAsyncioTestCase):
         self.cloud.return_value.list_things.assert_not_awaited()
         self.client.assert_not_called()
 
+    async def test_sign_in_status_keeps_response_details_private(self):
+        for code, reason in ((401, "could not authenticate"), (403, "denied access")):
+            async def rejected():
+                session = self.cloud.call_args.kwargs["client"]
+                response = SimpleNamespace(status=code, reason="private server detail")
+                await session.trace_configs[0].on_request_end.send(
+                    session, None, SimpleNamespace(response=response))
+                raise sf.AuthFail(response.reason)
+
+            self.cloud.return_value.async_get_access_token.side_effect = rejected
+            with self.assertRaisesRegex(sf.PairingError, f"Account sign-in failed .*HTTP {code}") as err:
+                await sf.pair(self.device.address, account=True)
+            self.assertIn(reason, str(err.exception))
+            self.assertNotIn("private server detail", str(err.exception) + self.output.getvalue())
+        self.cloud.return_value.list_things.assert_not_awaited()
+        self.assertFalse(self.config.exists())
+
+    async def test_policy_notice_is_distinct(self):
+        self.cloud.return_value.async_get_access_token.side_effect = sf.PolicyAcceptanceRequired()
+        with self.assertRaisesRegex(sf.PairingError, "pending policy"):
+            await sf.pair(self.device.address, account=True)
+        self.cloud.return_value.list_things.assert_not_awaited()
+
     async def test_registration_failure_is_distinct(self):
         self.cloud.return_value.async_register_client.side_effect = TimeoutError("sensitive")
         with self.assertRaisesRegex(sf.PairingError, "Client registration failed") as context:
