@@ -16,6 +16,20 @@ The [pylamarzocco 2.6.0 guide](https://pypi.org/project/pylamarzocco/2.6.0/#obta
 
 [La Marzocco's Local Mode](https://home.lamarzoccousa.com/?p=365335) allows the official app to reconnect over Bluetooth when Wi-Fi drops. It does not establish that a separate display can pair. Keep existing Wi-Fi and app settings intact. If direct pairing returns an empty value, the next check is [account setup on a computer](pi.md#optional-account-setup) with a supported login, followed by `probe` and a normal shot. A successful computer check still leaves ESP32 setup unverified. The board has no account setup path.
 
+## Account sign-in findings
+
+On December 13, 2026, client registration succeeded and **account sign-in returned HTTP 401**. The client stopped before listing machines. This result tells us nothing about the availability of a Bluetooth key or shot counter. In a separate loopback check with fictitious inputs, the installed library and Shotface distinguished a 401, a 403 and a pending-policy response. The remote service's reason for the 401 remains unknown.
+
+[PyPI](https://pypi.org/project/pylamarzocco/2.6.0/) listed 2.6.0 as the latest release at the time. Its [cloud client](https://github.com/zweckj/pylamarzocco/blob/v2.6.0/src/pylamarzocco/clients/_cloud.py) maps a 401 to a generic authentication failure. Earlier fixes addressed [legacy sign-in in 2025](https://github.com/zweckj/pylamarzocco/issues/87), [expiry after a successful session](https://github.com/zweckj/pylamarzocco/issues/86) and [a 403 after sign-in](https://github.com/zweckj/pylamarzocco/issues/166). None establishes a fix for this result.
+
+| Client | Value as a comparison |
+|---|---|
+| [Home Assistant](https://github.com/home-assistant/core/blob/dev/homeassistant/components/lamarzocco/manifest.json) | Uses the same library version. Its [setup form](https://github.com/home-assistant/core/blob/dev/homeassistant/components/lamarzocco/config_flow.py) uses an email field for the username. |
+| [Apollo2 LM Token](https://github.com/mlsorensen/Apollo2/tree/main/tools/lmtoken) | Separate Go implementation with a Mac app. A successful sign-in and machine listing with the same app account would narrow the problem to a client difference. The utility handles private Bluetooth keys and can provision one. Stop before provisioning or changing the machine. |
+| [Homebridge La Marzocco](https://github.com/mweiden/homebridge-la-marzocco) | Separate implementation based on pylamarzocco. Its setup involves additional software and storing login details. |
+
+No alternative client was given account credentials during this research. A second client can distinguish a client-specific issue from a shared service issue only if the same account identifier is used. Success with a different identifier alone does not isolate the cause.
+
 ## Bench checklist
 
 These checks remain open. Use a normal coffee routine. Record observed results without serial numbers, addresses, credentials or raw packets.
