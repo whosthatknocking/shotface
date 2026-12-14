@@ -35,6 +35,7 @@ class PairingTests(unittest.IsolatedAsyncioTestCase):
         await sf.pair(self.device.address, account=True)
         self.assertEqual(self.cloud.call_args.kwargs["username"], "test@example.invalid")
         self.cloud.return_value.async_register_client.assert_awaited_once()
+        self.cloud.return_value.get_thing_settings.assert_not_awaited()
         self.client.read_token.assert_not_awaited()
         self.client.assert_called_once_with(self.device, "test-key")
         self.client.return_value.get_machine_mode.assert_awaited_once()
@@ -52,14 +53,46 @@ class PairingTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("TestUser42", self.config.read_text())
         self.assertNotIn("TestUser42", self.output.getvalue())
 
-    async def test_unmatched_duplicate_and_empty_keys(self):
+    async def test_unmatched_and_duplicate_machines(self):
         appropriate = Thing(serial_number="MR123456", ble_auth_token="test-key")
-        for records in ([], [appropriate, appropriate], [Thing(serial_number="MR123456")]):
+        for records in ([], [appropriate, appropriate]):
             self.cloud.return_value.list_things.return_value = records
             with self.assertRaises(sf.PairingError):
                 await sf.pair(self.device.address, account=True)
+        self.cloud.return_value.get_thing_settings.assert_not_awaited()
         self.client.assert_not_called()
         self.assertFalse(self.config.exists())
+
+    async def test_settings_key_for_selected_machine(self):
+        cloud = self.cloud.return_value
+        cloud.list_things.return_value[1].ble_auth_token = " \x00 "
+        cloud.get_thing_settings.return_value = Thing(serial_number="MR123456", ble_auth_token="from-settings")
+        await sf.pair(self.device.address, account=True)
+        cloud.get_thing_settings.assert_awaited_once_with("mr123456")
+        self.client.assert_called_once_with(self.device, "from-settings")
+        self.client.return_value.get_machine_mode.assert_awaited_once()
+        self.assertNotIn("from-settings", self.output.getvalue())
+
+    async def test_empty_or_mismatched_settings_preserve_existing_pairing(self):
+        self.config.write_text("original")
+        cloud = self.cloud.return_value
+        cloud.list_things.return_value[1].ble_auth_token = None
+        for serial, key, reason in (("MR123456", None, "No Bluetooth key"),
+                                    ("MR000000", "other-key", "do not match")):
+            cloud.get_thing_settings.return_value = Thing(serial_number=serial, ble_auth_token=key)
+            with self.assertRaisesRegex(sf.PairingError, reason):
+                await sf.pair(self.device.address, account=True)
+        self.client.assert_not_called()
+        self.assertEqual(self.config.read_text(), "original")
+
+    async def test_settings_lookup_failure_is_distinct(self):
+        cloud = self.cloud.return_value
+        cloud.list_things.return_value[1].ble_auth_token = None
+        cloud.get_thing_settings.side_effect = TimeoutError("sensitive")
+        with self.assertRaisesRegex(sf.PairingError, "Machine settings failed") as err:
+            await sf.pair(self.device.address, account=True)
+        self.assertNotIn("sensitive", str(err.exception))
+        self.client.assert_not_called()
 
     async def test_verification_failure_preserves_pairing(self):
         self.config.write_text("original")

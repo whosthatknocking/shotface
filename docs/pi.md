@@ -32,6 +32,8 @@ Unpaired mode still offers a clock and manual timer. For a simulation, use [the 
 
 This option requires the **sign-in username and password for the La Marzocco machine app**. Use an email address if that is how you sign in to the app. A US store account alone does not establish access to the Micra. Apple, Google and email invitation links cannot sign in through this client. Never enter your email provider or social account password. For a forgotten La Marzocco password, use the official app's **Forgot password?** option.
 
+**If you originally used Continue with Google**, use **Forgot password?** in the La Marzocco machine app with the exact email linked to that Google sign-in. Set a La Marzocco password, then confirm you can sign in to the app using that email and password and still see the Micra. Use those same two values in Shotface. This worked for the tested account without transferring the machine. The reset applies to La Marzocco. Leave the Google password unchanged.
+
 [La Marzocco's invitation guide](https://support-iot.lamarzocco.com/faq/) explains how **Machine Users** shares access. An invited user must sign in or register with the invited email in the official app. Confirm the Micra appears there first. An invitation can grant control of the machine. Only use an address you trust. Whether a shared account receives a Bluetooth key is unverified.
 
 Leave the Micra powered on and close the app. From a private terminal on the computer that will monitor the machine, run
@@ -40,7 +42,7 @@ Leave the Micra powered on and close the app. From a private terminal on the com
 .venv/bin/python shotface.py pair --account YOUR_LISTED_ADDRESS
 ```
 
-Enter your app username and password at the prompts. Password input is hidden. Keep credentials out of command arguments, chat, files and logs. This option requires internet access during setup. It uses the unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#obtaining-the-bluetooth-token) to register a fresh client, sign in to La Marzocco and list linked devices. If sign-in is rejected, Shotface has not yet checked the machine list. After sign-in, Shotface requires one serial number matching the selected Micra's Bluetooth name. If the account has no matching key, check the linked machine in the official app.
+Enter your app username and password at the prompts. Password input is hidden. Keep credentials out of command arguments, chat, files and logs. This option requires internet access during setup. It uses the unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#obtaining-the-bluetooth-token) to register a fresh client, sign in to La Marzocco and list linked devices. If sign-in is rejected, Shotface has not yet checked the machine list. After sign-in, Shotface requires one serial number matching the selected Micra's Bluetooth name. If the list has no Bluetooth key, Shotface reads that machine's settings and verifies the serial again. An empty key in both places stops setup without replacing an existing pairing.
 
 If account setup stops, check the stage and status in Terminal. **HTTP 401** means the service could not authenticate the request. **HTTP 403** means it denied access. Neither identifies the exact cause. A pending policy notice has a separate message. Review any notices in the official app before retrying. For troubleshooting, share only the stage and status code.
 

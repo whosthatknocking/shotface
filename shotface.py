@@ -164,6 +164,10 @@ class PairingError(Exception):
     """An actionable pairing error with no private data."""
 
 
+def bluetooth_key(machine):
+    return (machine.ble_auth_token or "").strip(" \t\r\n\x00")
+
+
 async def account_token(device):
     match = re.fullmatch(r"MICRA_([A-Za-z0-9]+)", device.name or "", re.IGNORECASE)
     if not match:
@@ -208,6 +212,25 @@ async def account_token(device):
             await cloud.async_get_access_token()
             stage = "Machine list"
             things = await cloud.list_things()
+            serial = match[1].casefold()
+            matches = [thing for thing in things if thing.serial_number.casefold() == serial]
+            if len(matches) != 1:
+                raise PairingError("No unique match for this Micra. Check the machine linked in the app.")
+            machine = matches[0]
+            token = bluetooth_key(machine)
+            if not token:
+                stage = "Machine settings"
+                print("Micra matched. Checking its settings for a Bluetooth key.")
+                settings = await cloud.get_thing_settings(machine.serial_number)
+                if settings.serial_number.casefold() != serial:
+                    raise PairingError("Machine settings do not match the selected Micra.")
+                token = bluetooth_key(settings)
+            if not token:
+                raise PairingError("No Bluetooth key in the machine list or settings. "
+                                   "Check Bluetooth setup in the La Marzocco app.")
+            return token
+    except PairingError:
+        raise
     except PolicyAcceptanceRequired:
         raise PairingError("Review the pending policy in the La Marzocco app first.") from None
     except AuthFail:
@@ -223,15 +246,6 @@ async def account_token(device):
                            "Check internet access and the La Marzocco app.") from None
     finally:
         logging.disable(previous)
-
-    serial = match[1].casefold()
-    matches = [thing for thing in things if thing.serial_number.casefold() == serial]
-    if len(matches) != 1:
-        raise PairingError("No unique match for this Micra. Check the machine linked in the app.")
-    token = (matches[0].ble_auth_token or "").strip().strip("\x00")
-    if not token:
-        raise PairingError("The account has no Bluetooth key for this Micra. Check setup in the app.")
-    return token
 
 
 async def pair(address, account=False):

@@ -12,7 +12,7 @@ The unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#blue
 
 See [Google sign-in and Micra Bluetooth pairing](google-sign-in.md) for the GitHub comparison, the limits of direct pairing and the next checks.
 
-On December 13, 2026, a Mac discovered and connected to a Wi-Fi-connected Linea Micra with gateway 7.5.6 and main board 1.17. Repeated direct pairing attempts returned an empty value, including one immediately after the paddle sequence. No pairing was saved. A separate account attempt failed before we could confirm whether the account supplied a Bluetooth key. The shot counter and temperatures remain untested on this machine.
+On December 13, 2026, a Mac discovered and connected to a Wi-Fi-connected Linea Micra with gateway 7.5.6 and main board 1.17. Repeated direct pairing attempts returned an empty value, including one immediately after the paddle sequence. No pairing was saved. After account sign-in was resolved, both the machine list and the matching settings record returned no usable Bluetooth key. The shot counter and temperatures remain untested on this machine.
 
 The [pylamarzocco 2.6.0 guide](https://pypi.org/project/pylamarzocco/2.6.0/#obtaining-the-bluetooth-token) describes reading a key in pairing mode. Both [the computer](../shotface.py) and [the ESP32](../firmware/src/main.cpp) rely on that read for direct pairing. In August 2026, [Apollo2's maintainer reported removing the same approach](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5398613072) after finding that a Micra required a pairing exchange. The [owner later confirmed successful ESP32 pairing](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5738528944) with Apollo2's revised setup. Their firmware version was unspecified. This makes a limitation of the direct read plausible. It does not establish that gateway 7.5.6 introduced the problem.
 
@@ -20,7 +20,7 @@ The [pylamarzocco 2.6.0 guide](https://pypi.org/project/pylamarzocco/2.6.0/#obta
 
 ## Account sign-in findings
 
-On December 13, 2026, client registration succeeded and **account sign-in returned HTTP 401**. The client stopped before listing machines. This result tells us nothing about the availability of a Bluetooth key or shot counter. In a separate loopback check with fictitious inputs, the installed library and Shotface distinguished a 401, a 403 and a pending-policy response. The remote service's reason for the 401 remains unknown.
+In the initial December 13, 2026 tests, client registration succeeded and **account sign-in returned HTTP 401**. The client stopped before listing machines. This result tells us nothing about the availability of a Bluetooth key or shot counter. In a separate loopback check with fictitious inputs, the installed library and Shotface distinguished a 401, a 403 and a pending-policy response. The account password reset described below later enabled sign-in.
 
 [PyPI](https://pypi.org/project/pylamarzocco/2.6.0/) listed 2.6.0 as the latest release at the time. Its [cloud client](https://github.com/zweckj/pylamarzocco/blob/v2.6.0/src/pylamarzocco/clients/_cloud.py) maps a 401 to a generic authentication failure. Earlier fixes addressed [legacy sign-in in 2025](https://github.com/zweckj/pylamarzocco/issues/87), [expiry after a successful session](https://github.com/zweckj/pylamarzocco/issues/86) and [a 403 after sign-in](https://github.com/zweckj/pylamarzocco/issues/166). None establishes a fix for this result.
 
@@ -43,7 +43,7 @@ On December 13, 2026, a separate Mac diagnostic using [Apollo2's Go client](http
 
 The official machine app also rejected the website credentials. Social sign-in worked. This makes a sign-in method mismatch the likely explanation for both 401 responses. Neither test client supports social sign-in. [Home Assistant documents the same limitation](https://www.home-assistant.io/integrations/lamarzocco/#prerequisites). The Go diagnostic is separate from the project and adds no runtime dependency.
 
-The next check requires an account that can sign in to the official app with a La Marzocco password and see the Micra. [Machine sharing](pi.md#optional-account-setup) is a possible way to test that while keeping the existing owner account. Bluetooth key access for invited accounts remains unverified. The earlier direct Bluetooth pairing failure is a separate open question.
+**Resolution for this account** · The owner reset the La Marzocco app password using the exact email associated with Google sign-in. The Python client then signed in and matched the Micra. One subsequent attempt returned HTTP 401. The final retry signed in and verified the serial against both the list and settings responses. Neither supplied a usable Bluetooth key. No ownership transfer, machine reset or Wi-Fi reconfiguration was performed. See [Bluetooth setup after successful sign-in](google-sign-in.md#bluetooth-setup-after-successful-sign-in).
 
 ## Bench checklist
 

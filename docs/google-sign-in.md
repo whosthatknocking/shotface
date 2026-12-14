@@ -1,10 +1,12 @@
 # Google sign-in and Micra Bluetooth pairing
 
-Research updated December 13, 2026. The Mac found the Micra over Bluetooth. Two different cloud clients stopped at account sign-in. Neither result establishes whether an authorized client can subscribe to the shot counter.
+Research updated December 13, 2026. The Mac found the Micra over Bluetooth. **Cloud sign-in succeeded** after the owner used La Marzocco’s password reset with the email linked to Google. Shotface found the correct machine without a second account or ownership transfer.
 
 ## Can Shotface use Continue with Google?
 
 The [official app](https://support-iot.lamarzocco.com/faq/) supports Google sign-in. The [pylamarzocco 2.6.0 sign-in model](https://github.com/zweckj/pylamarzocco/blob/v2.6.0/src/pylamarzocco/models/_authentication.py#L23-L27) takes a username and password. A Google email address in that field cannot initiate Google sign-in. Never enter a Google password in Shotface.
+
+**Verified on this account** · Use **Forgot password?** in the La Marzocco app with the same email used for Google sign-in. Confirm the app accepts the email and new La Marzocco password and still lists the Micra. Use those credentials for [computer setup](pi.md#optional-account-setup). This follows the [ALYT setup guidance](https://developers.alyt.com/connectors/la_marzocco.html).
 
 I found no documented way for an independent desktop client to link a Google-backed La Marzocco account. The GitHub search covered the upstream README, 20 fork READMEs, related issues and the integrations below. This search cannot rule out a private partner program. A [2025 support reply reproduced by a Home Assistant user](https://github.com/home-assistant/core/issues/152010#issuecomment-3279841957) described the API as internal at that time.
 
@@ -29,14 +31,15 @@ If a supported flow becomes available, keep browser interaction in the Python se
 |---|---|---|
 | Discovery and connection | The Mac selected the Micra and completed a Bluetooth read. | The radio was reachable during the test. Discovery alone does not confirm pairing mode. |
 | Initial pairing | [Shotface](../shotface.py) received no usable value after stripping null padding. The original bytes were never logged. | No machine authentication was attempted on this path. There is no evidence that repeating the paddle sequence would fix it. |
-| Account setup | Python and Go received HTTP 401 before device lookup. | The account's Bluetooth key availability is unknown. This failure is separate from the local read. |
+| Account setup | Cloud sign-in succeeded twice. The computer matched the Micra, and the final run checked both its list entry and settings. | Neither response supplied a usable Bluetooth key. Shotface stopped before Bluetooth authentication. |
 | Shot timing | No verified pairing exists. | Subscription, live telemetry and shot timing still need a bench test. |
 
 The [manufacturer's pairing procedure](https://www.lamarzocco.com/it/en/app/support/bluetooth-connection-setup/) finishes in the official app. The [library guide](https://pypi.org/project/pylamarzocco/2.6.0/) describes a direct read. The Mac and [ESP32 firmware](../firmware/src/main.cpp) use the same Bluetooth characteristic for it. In a closely matching [Apollo2 report](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5398613072), the maintainer found the read was part of a multi-step exchange and removed automatic retrieval. The [owner later reported success](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5738528944) with revised setup. This is the strongest lead for the empty read. It does not identify a gateway 7.5.6 regression or prove how every Micra behaves.
 
-## Next checks
+## Bluetooth setup after successful sign-in
 
-1. Preserve the working Google login, Wi-Fi configuration and existing machine pairing. Ask [La Marzocco support](https://support-iot.lamarzocco.com/faq/) whether a native password can be added to the same account while retaining Google sign-in. [ALYT reports this works through password reset](https://developers.alyt.com/connectors/la_marzocco.html). Home Assistant recommends a separate account and transfer. The manufacturer has not confirmed equivalent behavior for this account.
-2. If needed, the owner can test [an invitation to a second account they control](pi.md#optional-account-setup). Confirm that account can sign in with a La Marzocco password and see the Micra in the official app. An invitation can grant control. Its Bluetooth permissions are unverified.
-3. After successful sign-in, compare the selected machine's list entry and settings, as Home Assistant does in [initial setup](https://github.com/home-assistant/core/blob/dev/homeassistant/components/lamarzocco/config_flow.py#L282-L305) and [settings refresh](https://github.com/home-assistant/core/blob/dev/homeassistant/components/lamarzocco/__init__.py#L149-L201). Shotface currently checks only the list. Test a settings fallback with simulated data first. Never log pairing values.
-4. With a verified pairing, run the [computer probe](pi.md#check-the-micra-first) and verify an actual extraction. The board still needs its own supported setup path. A computer pairing alone does not configure it.
+When the selected machine's list entry lacks a Bluetooth key, Shotface now reads its settings and verifies the serial again. Compare Home Assistant's [initial setup](https://github.com/home-assistant/core/blob/dev/homeassistant/components/lamarzocco/config_flow.py#L282-L305) and [settings refresh](https://github.com/home-assistant/core/blob/dev/homeassistant/components/lamarzocco/__init__.py#L149-L201). Never log pairing values.
+
+If both responses lack a key, keep the existing pairing intact and ask La Marzocco support about Bluetooth setup for the linked machine. [Home Assistant's missing-key guidance](https://github.com/home-assistant/core/blob/dev/homeassistant/components/lamarzocco/strings.json#L259-L268) suggests removing and adding the machine again. That changes the working app setup and has not been tested here.
+
+With a verified pairing, run the [computer probe](pi.md#check-the-micra-first) and verify an actual extraction. The board still needs its own supported setup path. A computer pairing alone does not configure it.
