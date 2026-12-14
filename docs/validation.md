@@ -10,6 +10,8 @@ The unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#blue
 
 ## Micra pairing findings
 
+See [Google sign-in and Micra Bluetooth pairing](google-sign-in.md) for the GitHub comparison, the limits of direct pairing and the next checks.
+
 On December 13, 2026, a Mac discovered and connected to a Wi-Fi-connected Linea Micra with gateway 7.5.6 and main board 1.17. Repeated direct pairing attempts returned an empty value, including one immediately after the paddle sequence. No pairing was saved. A separate account attempt failed before we could confirm whether the account supplied a Bluetooth key. The shot counter and temperatures remain untested on this machine.
 
 The [pylamarzocco 2.6.0 guide](https://pypi.org/project/pylamarzocco/2.6.0/#obtaining-the-bluetooth-token) describes reading a key in pairing mode. Both [the computer](../shotface.py) and [the ESP32](../firmware/src/main.cpp) rely on that read for direct pairing. In August 2026, [Apollo2's maintainer reported removing the same approach](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5398613072) after finding that a Micra required a pairing exchange. The [owner later confirmed successful ESP32 pairing](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5738528944) with Apollo2's revised setup. Their firmware version was unspecified. This makes a limitation of the direct read plausible. It does not establish that gateway 7.5.6 introduced the problem.
