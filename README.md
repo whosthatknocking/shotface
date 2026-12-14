@@ -18,7 +18,7 @@ The gallery starts in red. The device starts in white and remembers your choice.
 
 The active dial shows the timer and reported boiler temperatures. After an extraction, it shows the last confirmed duration. Manual timing works without a machine. The time of day, date and battery gauge appear on the standby clock when available. A lost link shows connection status because it cannot establish the machine's power state.
 
-Try the [Mac or Linux Bluetooth check](docs/pi.md#check-the-micra-first) before buying hardware. On the [tested Micra](docs/pairing.md#bluetooth-test-results), a Mac paired via [account setup](docs/pi.md#optional-account-setup), subscribed to the shot counter and read standby mode after the machine was paired again in the official app. The ESP32 currently requires direct pairing, so a successful account setup on a computer does not confirm the board can pair. Close the computer reader before connecting the display. The machine may allow only one persistent client.
+Try the [Mac or Linux Bluetooth check](docs/pi.md#check-the-micra-first) before buying hardware. On the [tested Micra](docs/pairing.md#bluetooth-test-results), a Mac paired via [account setup](docs/pi.md#optional-account-setup) after the owner paired the machine again in the official app. The dashboard switched from the standby clock to the timer on wake and showed both boiler temperatures rising. The ESP32 currently requires direct pairing, so a successful account setup on a computer does not confirm the board can pair. Close the computer reader before connecting the display. The machine may allow only one persistent client.
 
 ## Quick controls
 
