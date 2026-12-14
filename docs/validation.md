@@ -49,6 +49,10 @@ The official machine app also rejected the website credentials. Social sign-in w
 
 **Resolution for this account** · The owner reset the La Marzocco app password using the exact email associated with Google sign-in. The Python client then signed in and matched the Micra. One subsequent attempt returned HTTP 401. After the owner re-paired the machine in the official app, the [computer pairing and subscription checks](pairing.md#bluetooth-test-results) passed.
 
+## Live timer check on the Mac
+
+During a short run on December 13, 2026, the browser displayed **Brewing** at 1.5 seconds, then returned to **Auto** at 0.0 seconds. The live feed stayed connected over Bluetooth and showed about 3.2 seconds between the start and stop events. The shot count stayed at zero. That behavior is consistent with a flush, though the feed did not expose the stop reason. This check verified automatic start and reset. A full extraction is still needed to verify the final duration and history entry. Measuring accuracy requires an independent timing reference.
+
 ## Bench checklist
 
 The full checklist remains open for the Waveshare board. Use a normal coffee routine. Record observed results without serial numbers, addresses, credentials or raw packets.
