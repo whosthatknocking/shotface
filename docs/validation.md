@@ -12,7 +12,9 @@ The unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#blue
 
 See [Micra Bluetooth pairing](pairing.md) for the limits of direct pairing and the next checks.
 
-On December 13, 2026, a Mac discovered and connected to a Wi-Fi-connected Linea Micra with gateway 7.5.6 and main board 1.17. Repeated direct pairing attempts returned an empty value, including one immediately after the paddle sequence. No pairing was saved. After account sign-in was resolved, both the machine list and the matching settings record returned no usable Bluetooth key. The shot counter and temperatures remain untested on this machine.
+On December 13, 2026, a Mac discovered and connected to a Wi-Fi-connected Linea Micra with gateway 7.5.6 and main board 1.17. Repeated direct pairing attempts returned an empty value, including one immediately after the paddle sequence. The first successful account checks also returned no usable Bluetooth key.
+
+**Mac result after re-pairing in the official app** · Shotface verified Bluetooth access and saved the pairing. A fresh `shotface.py probe` process used the saved pairing, subscribed to the shot counter and reported `StandBy`. The probe exited and released the connection. Extraction timing, live boiler readings and independent ESP32 pairing still need testing.
 
 The [pylamarzocco 2.6.0 guide](https://pypi.org/project/pylamarzocco/2.6.0/#obtaining-the-bluetooth-token) describes reading a key in pairing mode. Both [the computer](../shotface.py) and [the ESP32](../firmware/src/main.cpp) rely on that read for direct pairing. In August 2026, [Apollo2's maintainer reported removing the same approach](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5398613072) after finding that a Micra required a pairing exchange. The [owner later confirmed successful ESP32 pairing](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5738528944) with Apollo2's revised setup. Their firmware version was unspecified. This makes a limitation of the direct read plausible. It does not establish that gateway 7.5.6 introduced the problem.
 
@@ -43,11 +45,11 @@ On December 13, 2026, a separate Mac diagnostic using [Apollo2's Go client](http
 
 The official machine app also rejected the website credentials. Social sign-in worked. This makes a sign-in method mismatch the likely explanation for both 401 responses. Neither test client supports social sign-in. [Home Assistant documents the same limitation](https://www.home-assistant.io/integrations/lamarzocco/#prerequisites). The Go diagnostic is separate from the project and adds no runtime dependency.
 
-**Resolution for this account** · The owner reset the La Marzocco app password using the exact email associated with Google sign-in. The Python client then signed in and matched the Micra. One subsequent attempt returned HTTP 401. The final retry signed in and verified the serial against both the list and settings responses. Neither supplied a usable Bluetooth key. No ownership transfer, machine reset or Wi-Fi reconfiguration was performed. See [next steps for a missing Bluetooth key](pairing.md#next-steps-for-a-missing-bluetooth-key).
+**Resolution for this account** · The owner reset the La Marzocco app password using the exact email associated with Google sign-in. The Python client then signed in and matched the Micra. One subsequent attempt returned HTTP 401. After the owner re-paired the machine in the official app, the [computer pairing and subscription checks](pairing.md#bluetooth-test-results) passed.
 
 ## Bench checklist
 
-These checks remain open. Use a normal coffee routine. Record observed results without serial numbers, addresses, credentials or raw packets.
+The full checklist remains open for the Waveshare board. Use a normal coffee routine. Record observed results without serial numbers, addresses, credentials or raw packets.
 
 | Check | Expected observation |
 |---|---|
