@@ -31,7 +31,7 @@ A new shot wakes a blanked display and takes priority over manual controls.
 ## Other builds
 
 - **M5Stack Core2** · [320 × 240 firmware](firmware/README.md#core2-alternative) and [Core2-only cradle](hardware/core2-cradle.stl).
-- **Raspberry Pi or Mac** · [Setup](docs/pi.md) and [rectangular preview](docs/panel-800.png). The Python reader also supports setpoint, water status and five confirmed shots where available. Open `web/index.html` locally and tap the dial to start and stop a simulated shot.
+- **Raspberry Pi or Mac** · [Setup](docs/pi.md) and [rectangular preview](docs/panel-800.png). Tap Coffee to change units, Steam to see the brew target or Shots to review up to five confirmed extractions. Water status remains available through `shotface.py probe` when the machine is awake. Open `web/index.html` locally and tap the dial to start and stop a simulated shot.
 
 [Changes for the 1.75C](docs/175c.md) · [Research and validation](docs/validation.md)
 

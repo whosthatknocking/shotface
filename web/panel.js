@@ -3,7 +3,7 @@ const el = id => document.getElementById(id);
 const demo = location.protocol === "file:" || new URLSearchParams(location.search).has("demo");
 const offline = link => ({link, history:[], elapsed:null});
 let data = demo ? {link:"DEMO", mode:"BrewingMode", coffee:93.1, steam:126.4,
-    water:"OK", target:93, history:[28.4, 30.1, 27.8], elapsed:null} : offline("Starting");
+    target:93, history:[28.4, 30.1, 27.8], elapsed:null} : offline("Starting");
 let automatic = null, manual = null, manualResult = null;
 let sleeping = false, inspecting = false, showTarget = false, fahrenheit = false;
 let lastEvent = performance.now(), lastTick = -1;
@@ -107,8 +107,6 @@ function update() {
     value("coffee",temperature(data.coffee));
     value("secondary",showTarget ? "Brew set" : "Steam");
     value("steam",temperature(showTarget ? data.target : data.steam));
-    value("water",data.water ?? "—");
-    el("water").classList.toggle("warn",data.water === "Refill");
     value("count",String(data.history.length).padStart(2,"0"));
 }
 el("face").onclick = () => {

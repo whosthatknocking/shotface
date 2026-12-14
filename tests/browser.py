@@ -20,6 +20,8 @@ with sync_playwright() as api:
         page.goto((root/"web/index.html").as_uri())
         assert "shotface" not in (page.title() + page.inner_text("body")).lower()
         assert page.inner_text("#source") == "DEMO"
+        assert page.locator("footer > *").evaluate_all(
+            "items => items.map(item => item.id)") == ["units", "info", "recent"]
         assert ":" not in page.inner_text("header")
         if "--capture" in sys.argv and w != 1280:
             page.screenshot(path=root/f"docs/panel-{w}.png")

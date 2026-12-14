@@ -39,7 +39,6 @@ footer { border-top:1px solid var(--line) }
 footer > * { flex:1; display:grid; gap:1.2cqh; text-align:center; padding:1cqh 0 }
 footer > * + * { border-left:1px solid var(--line) }
 strong { font-size:5.8cqh; font-weight:500; line-height:1.1 }
-#water.warn { color:var(--accent) }
 #count::after { content:" ›"; color:var(--accent) }
 #sleep,#history { position:absolute; inset:0; width:100%; background:#212529; color:#fff; gap:4cqh }
 #time { font-size:31cqh; line-height:1; letter-spacing:-.05em; font-weight:400; color:#fff }
