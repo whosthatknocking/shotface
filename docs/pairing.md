@@ -1,10 +1,10 @@
 # Micra Bluetooth pairing
 
-**December 13, 2026** · **Mac pairing verified.** After the owner paired the Micra again in the La Marzocco app, Shotface completed account setup and verified the key over Bluetooth. A separate probe reconnected, subscribed to the shot counter and read standby mode. A real extraction and the ESP32 setup remain untested.
+**December 13, 2026** · **Mac pairing verified.** After the owner paired the Micra again in the La Marzocco app, Shotface completed account setup and verified the key over Bluetooth. We tested standby, wake, temperatures and a short timer run. A full extraction and the ESP32 setup remain untested.
 
 ## Account setup
 
-Shotface uses a La Marzocco app email and password for optional [computer setup](pi.md#optional-account-setup). On the tested account, using **Forgot password?** in the official app with the email already linked to the machine enabled password sign-in. The Micra stayed with the existing account.
+Shotface uses the La Marzocco app username and password for optional [computer setup](pi.md#optional-account-setup). On the tested account, using **Forgot password?** in the official app with the email already linked to the machine enabled password sign-in with that email. The Micra stayed with the existing account.
 
 ## Bluetooth test results
 
@@ -18,6 +18,7 @@ Shotface uses a La Marzocco app email and password for optional [computer setup]
 | Live Mac dashboard | `shotface.py serve` reconnected with the saved pairing. The browser showed the date and standby clock, then opened the timer automatically when the Micra woke. | The same Bluetooth connection worked across standby and wake. |
 | Warm-up | The dashboard showed rising coffee and steam temperatures and a 93°C brew target. The Bluetooth reader reported water status `OK`, now available in diagnostics. | The timer stayed at zero in `BrewingMode` while the machine heated. |
 | Short run | The timer started automatically, counted for about 3.2 seconds and reset to zero. Shot history remained empty. | Automatic start and reset worked. Saving a machine-confirmed duration still needs a full extraction. |
+| Warm reconnect | The probe read the mode, 93°C coffee target and water status. After the probe released Bluetooth, the [live dashboard](pi.md#live-dashboard) reconnected and displayed 94°C coffee and 130°C steam. | The two boiler readings are separate from the target. Only the probe checks water. |
 
 The [manufacturer's pairing procedure](https://www.lamarzocco.com/it/en/app/support/bluetooth-connection-setup/) finishes in the official app. The [library guide](https://pypi.org/project/pylamarzocco/2.6.0/) describes a direct read. The Mac and [ESP32 firmware](../firmware/src/main.cpp) use the same Bluetooth characteristic for it. In a closely matching [Apollo2 report](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5398613072), the maintainer found the read was part of a multi-step exchange and removed automatic retrieval. The [owner later reported success](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5738528944) with revised setup. This is the strongest lead for the empty read. It does not identify a gateway 7.5.6 regression or prove how every Micra behaves.
 

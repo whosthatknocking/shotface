@@ -149,7 +149,7 @@ class PairingTests(unittest.IsolatedAsyncioTestCase):
         self.client.assert_not_called()
 
     async def test_bluetooth_only_and_empty_response(self):
-        self.client.read_token.return_value = "\x00"
+        self.client.read_token.return_value = " \x00\t\n"
         with self.assertRaisesRegex(sf.PairingError, "--account"):
             await sf.pair(self.device.address)
         self.assertFalse(self.config.exists())
@@ -158,3 +158,11 @@ class PairingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(self.config.read_text())["token"], "local-key")
         self.password.assert_not_called()
         self.cloud.assert_not_called()
+
+    async def test_write_failure_preserves_pairing_and_cleans_temporary_file(self):
+        self.config.write_text("original")
+        with patch.object(sf.os, "replace", side_effect=OSError("write failed")):
+            with self.assertRaises(OSError):
+                await sf.pair(self.device.address)
+        self.assertEqual(self.config.read_text(), "original")
+        self.assertEqual(list(self.config.parent.iterdir()), [self.config])

@@ -2,7 +2,7 @@
 
 ## Check the Micra first
 
-Use a nearby Bluetooth-capable Mac or Linux computer. Install Python 3.13 or 3.14. On Raspberry Pi OS use `python3` after checking its version. With uv installed, the following works from the project root.
+Use a nearby Bluetooth-capable Mac or Linux computer. If this computer already has a verified pairing, skip to [Live dashboard](#live-dashboard). For a new setup, install Python 3.13 or 3.14. On Raspberry Pi OS use `python3` after checking its version. With uv installed, the following works from the project root.
 
 ```sh
 cd ~/Workspace/shotface
@@ -16,17 +16,36 @@ Alternatively use `python3 -m venv .venv` followed by `.venv/bin/python -m pip i
 
 ```sh
 .venv/bin/python shotface.py pair YOUR_LISTED_ADDRESS
-.venv/bin/python shotface.py probe
-.venv/bin/python shotface.py serve
 ```
 
 When prompted by the pairing command, use the **Linea Micra** section of [La Marzocco’s Bluetooth guide](https://www.lamarzocco.com/it/en/app/support/bluetooth-connection-setup/). The client reads the pairing value locally in pairing mode and checks the connection. It saves the verified machine under `.local/machine.json` with owner-only file permissions. This file is unencrypted and ignored by Git. Keep it private. To forget the pairing, stop the service and remove only that local file. Pair independently on the final host.
 
 If the Micra returns no pairing key, see the [Micra pairing findings](validation.md#micra-pairing-findings) and try [optional account setup](#optional-account-setup) with a supported login. Repeating the paddle sequence did not resolve an empty response on the tested machine.
 
-The probe checks the subscription and exits. Run **serve** and open [the live panel](http://127.0.0.1:8743/) to verify [a normal shot and standby](validation.md). A successful probe alone does not measure latency. Ctrl-C releases the connection. The server binds only to loopback. Its only routes serve the UI and read-only server-sent events. Monitoring uses Bluetooth and needs no internet connection.
+## Live dashboard
 
-Unpaired mode still offers a clock and manual timer. For a simulation, use [the demo route](http://127.0.0.1:8743/?demo) or open `web/index.html` from a local copy. A paired server continues monitoring while a demo tab is open. Tap Coffee to change units, Steam to toggle the brew setpoint, Shots for the last five confirmed durations, and the top-right connection status to view the clock and date. Tap **linea micra** to cycle the header finish.
+From the project root, run the commands in sequence after pairing. Stop any other Shotface server or Bluetooth reader first. On a paired host you can start `serve` directly.
+
+```sh
+.venv/bin/python shotface.py probe
+.venv/bin/python shotface.py serve
+```
+
+`probe` checks the shot counter subscription and machine mode, then disconnects. With the machine awake and idle it also tries to read the coffee target and water status. `None` means a reading was unavailable or skipped, which is expected in standby. A failed subscription or mode read gives a nonzero exit status. A successful check does not measure shot timing.
+
+`serve` keeps the Bluetooth connection open. Open the [live panel](http://127.0.0.1:8743/). The dashboard and its read-only event stream are accessible only on this computer. Monitoring works offline and skips water checks. Closing the browser tab leaves the server running. Use Ctrl-C in the server terminal to release the connection.
+
+| Display | What to expect |
+|---|---|
+| Standby | The clock and date appear automatically. Tap to inspect the timer. A lost connection shows link status. |
+| Coffee | Tap to switch both temperatures between °C and °F. A dash means no reading is available. After wake or reconnection the next boiler status check fills missing temperatures for enabled boilers. Live updates take priority. |
+| Steam | Tap to view the coffee target, then tap again for live steam temperature. |
+| Timer | Automatic timing takes priority. A short run can start the timer and end without a confirmed result. Tap the digits when idle to start or stop a manual timer. |
+| Shots | Tap while idle for the last five machine-confirmed durations, newest first. The count stops at five. Refreshing the page preserves these results. Restarting the server clears them. Manual runs and recognized flushes stay out of this list. |
+
+Tap the top-right connection status to show the clock. Tap **linea micra** to cycle the header finish. See the [live timer test](validation.md#live-timer-check-on-the-mac) for the results and remaining checks.
+
+Unpaired mode still offers a clock and manual timer. For a simulation, use [the demo route](http://127.0.0.1:8743/?demo) or open `web/index.html` from a local copy. The demo uses sample readings and adds simulated shots to its own temporary history. A paired server continues monitoring while a demo tab is open.
 
 ## Optional account setup
 
@@ -48,7 +67,7 @@ If account setup stops, check the stage and status in Terminal. **HTTP 401** mea
 
 For **Account sign-in failed (HTTP 401)**, first confirm how you sign in to the official machine app. If only **Continue with Google** or **Sign in with Apple** works, stop password attempts in Shotface. Entering the same email in the username field cannot start a social sign-in. Keep the existing machine pairing and Wi-Fi settings. See the [client comparison and test results](validation.md#account-sign-in-findings).
 
-Shotface reads the machine mode over Bluetooth before saving the address and pairing key in the same private file as direct pairing. Account credentials and the client registration key are not saved locally. A failed verification leaves any previous pairing intact. After success, run `.venv/bin/python shotface.py probe` and then `.venv/bin/python shotface.py serve`. The computer pairing does not configure the ESP32.
+Shotface reads the machine mode over Bluetooth before saving the address and pairing key in the same private file as direct pairing. Account credentials and the client registration key are not saved locally. A failed verification leaves any previous pairing intact. After success, continue to the [live dashboard](#live-dashboard). The computer pairing does not configure the ESP32.
 
 ## Deploy on the Pi
 

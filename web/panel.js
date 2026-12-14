@@ -46,7 +46,8 @@ function receive(next) {
         inspecting = sleeping = false;
         el("history").hidden = true;
     }
-    if (previous.elapsed !== null && automatic === null && data.history.length) manualResult = null;
+    // The machine can confirm a result after the timer has already stopped.
+    if (!el("history").hidden && previous.history.join() !== data.history.join()) renderHistory();
     update();
 }
 
@@ -129,8 +130,7 @@ el("clock").onclick = () => {
 el("sleep").onclick = () => { sleeping = false; inspecting = true; update(); };
 el("units").onclick = () => { fahrenheit = !fahrenheit; update(); };
 el("info").onclick = () => { showTarget = !showTarget; update(); };
-el("recent").onclick = () => {
-    if (automatic !== null || data.cleaning || manual !== null) return;
+function renderHistory() {
     el("records").replaceChildren();
     if (!data.history.length) value("records","No completed shots yet");
     data.history.forEach((s,i) => {
@@ -141,6 +141,10 @@ el("recent").onclick = () => {
         row.append(number,s.toFixed(1)+" s");
         el("records").append(row);
     });
+}
+el("recent").onclick = () => {
+    if (automatic !== null || data.cleaning || manual !== null) return;
+    renderHistory();
     el("history").hidden = false;
 };
 el("history").onclick = () => { el("history").hidden = true; };

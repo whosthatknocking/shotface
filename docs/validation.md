@@ -16,7 +16,9 @@ On December 13, 2026, a Mac discovered and connected to a Wi-Fi-connected Linea 
 
 **Mac result after re-pairing in the official app** · Shotface verified Bluetooth access and saved the pairing. A fresh `shotface.py probe` process used the saved pairing, subscribed to the shot counter and reported `StandBy`. After the probe disconnected, `shotface.py serve` reconnected and the browser displayed the date and a ticking standby clock.
 
-**Live warm-up on the Mac** · The dashboard switched automatically to the idle timer when the Micra entered `BrewingMode`. In this run the first steam reading (52°C) arrived about 20 seconds after the mode change and coffee (43°C) about 30 seconds after it. Both rose to 61°C and continued updating. Tapping Steam displayed the 93°C brew target and tapping again restored the steam reading. This verifies the display of machine-reported values. Sensor accuracy, extraction timing and independent ESP32 pairing remain untested.
+**Live warm-up on the Mac** · The dashboard switched automatically to the idle timer when the Micra entered `BrewingMode`. Before the reconnect fix, the first steam notification (52°C) arrived about 20 seconds after the mode change and coffee (43°C) about 30 seconds after it. Both rose to 61°C and continued updating. Tapping Steam displayed the 93°C brew target and tapping again restored the steam reading.
+
+**Warm reconnect on the Mac** · With both boilers hot, the coffee field stayed blank while the dashboard waited for a temperature change. The dashboard now uses the existing boiler status read to fill missing temperatures for enabled boilers. Newer notifications take priority. On reconnection, the browser showed 94°C coffee and 130°C steam. The separate probe reported a 93°C coffee target and water status `OK`. These are machine-reported values. Sensor accuracy remains unverified.
 
 The [pylamarzocco 2.6.0 guide](https://pypi.org/project/pylamarzocco/2.6.0/#obtaining-the-bluetooth-token) describes reading a key in pairing mode. Both [the computer](../shotface.py) and [the ESP32](../firmware/src/main.cpp) rely on that read for direct pairing. In August 2026, [Apollo2's maintainer reported removing the same approach](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5398613072) after finding that a Micra required a pairing exchange. The [owner later confirmed successful ESP32 pairing](https://github.com/mlsorensen/Apollo2/issues/1#issuecomment-5738528944) with Apollo2's revised setup. Their firmware version was unspecified. This makes a limitation of the direct read plausible. It does not establish that gateway 7.5.6 introduced the problem.
 
@@ -84,15 +86,15 @@ For a uv environment use `uv pip install --python .venv/bin/python playwright` i
 
 ### Audit results · December 13, 2026
 
-The local suite passed. Tests use synthetic events and a simulated USB port. Physical checks remain open.
+The offline suite passed, including 27 Python tests. It uses synthetic events and a simulated USB port. The [Mac checks](#micra-pairing-findings) used a real Micra in a separate session. The physical ESP32 checks remain open.
 
 | Area | What was verified |
 |---|---|
 | Both ESP32 targets | PlatformIO built separate images. The 1.75C uses the 32 MB layout and qio_opi libraries. GFX 1.7.0 supports the Arduino-ESP32 3.3.9 SPI API. |
-| Bluetooth | Reviewed the service lookup against [NimBLE 2.3.6](https://github.com/h2zero/NimBLE-Arduino/blob/2.3.6/src/NimBLEClient.cpp). Connections now explicitly populate the service cache. Simulated packets test split valve and time events, invalid values, clean cycles, missed updates and standby. No radio connection was attempted. |
+| ESP32 Bluetooth | Reviewed the service lookup against [NimBLE 2.3.6](https://github.com/h2zero/NimBLE-Arduino/blob/2.3.6/src/NimBLEClient.cpp). Connections explicitly populate the service cache. Simulated packets test split valve and time events, invalid values, clean cycles, missed updates and standby. |
 | Controls | Native tests exercise bounce, presses held at startup, short and double presses, holds, pending presses during a shot, timer priority, menu controls, dimming and wake. |
 | Display | The C++ renderer checks the round safe area, six finishes, all settings pages, charging and unavailable readings, clock position shifts, dates, leap day, New Year and time-zone conversion. Active frames are compared pixel by pixel after changing the clock, AM/PM and battery inputs. |
-| Setup and Pi | USB tests exercise setup replies, selected addresses and pairing failures. Python tests cover direct and account pairing with simulated devices, file permissions, events, delayed polling and stream behavior. Chromium checks both galleries, the rectangular timer, simulated events and a real loopback stream. |
+| Setup and computer dashboard | USB tests exercise setup replies, selected addresses and pairing failures. Python tests cover direct and account pairing, failed writes, diagnostic errors, temperature updates, delayed polling and shot events. Chromium checks both galleries, the three dashboard controls, late shot confirmations and a real loopback stream. |
 | Documentation and hardware files | Local Markdown links and page assets resolve. The Core2 cradle was regenerated and compared with the checked-in STL. |
 
 ### Refresh the previews

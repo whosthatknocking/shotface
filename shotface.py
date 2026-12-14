@@ -47,7 +47,7 @@ class Panel:
         self.emit()
 
     def clear_readings(self):
-        self.coffee = self.steam = self.target = self.water = None
+        self.coffee = self.steam = self.target = None
 
     def finish(self):
         self.start = self.updated = None
@@ -110,7 +110,7 @@ class Panel:
         now = self.now()
         self.expire(now)
         return dict(link=self.link, mode=self.mode, coffee=self.coffee, steam=self.steam,
-                    target=self.target, water=self.water, history=self.history,
+                    target=self.target, history=self.history,
                     elapsed=None if self.start is None else now - self.start,
                     cleaning=self.cleaning)
 
@@ -119,8 +119,8 @@ class Panel:
             listener.set()
 
 
-async def refresh(panel, client):
-    """Slow, optional status reads. Shot timing always comes from notifications."""
+async def refresh(panel, client, *, probe=False) -> str | None:
+    """Refresh mode and boilers. Only the one-shot probe requests water status."""
     revision = panel.revision
     mode = await client.get_machine_mode()
     panel.expire(panel.now())
@@ -128,25 +128,45 @@ async def refresh(panel, client):
         return
     panel.set_mode(mode)
     panel.emit()
-    if panel.mode != MachineMode.STANDBY:
-        revision = panel.revision
-        target = water = None
-        with suppress(Exception):
-            boilers = await client.get_boilers()
-            for boiler in boilers:
-                if boiler.id == BoilerType.COFFEE and valid_temperature(boiler.target):
-                    target = float(boiler.target)
-        if revision != panel.revision:
-            return
-        with suppress(Exception):
-            if await client.get_plumbed_in():
-                water = "Mains"
-            else:
-                water = "OK" if await client.get_tank_status() else "Refill"
-        if revision != panel.revision:
-            return
-        panel.target, panel.water = target, water
+    if panel.mode == MachineMode.STANDBY:
+        return
+    revision = panel.revision
+    try:
+        boilers = await client.get_boilers()
+    except BluetoothAuthenticationFailed:
+        raise
+    except Exception:
+        boilers = []  # An unavailable setpoint must not stop the live timer.
+    if revision != panel.revision:
+        return
+    panel.target = None
+    for boiler in boilers:
+        if boiler.id == BoilerType.COFFEE and valid_temperature(boiler.target):
+            panel.target = float(boiler.target)
+        # A warm machine can go minutes without a temperature notification.
+        # Seed missing readings only, preserving any newer live values.
+        if not boiler.is_enabled or not valid_temperature(boiler.current) or boiler.current <= 0:
+            continue
+        if boiler.id == BoilerType.COFFEE and panel.coffee is None:
+            panel.coffee = float(boiler.current)
+        elif boiler.id == BoilerType.STEAM and panel.steam is None:
+            panel.steam = float(boiler.current)
     panel.emit()
+    if not probe:
+        return
+    try:
+        plumbed = await client.get_plumbed_in()
+        if revision != panel.revision:
+            return
+        if plumbed:
+            return "Mains"
+        tank_ok = await client.get_tank_status()
+        if revision == panel.revision:
+            return "OK" if tank_ok else "Refill"
+    except BluetoothAuthenticationFailed:
+        raise
+    except Exception:
+        return None  # Water is optional even for the diagnostic.
 
 
 async def devices():
@@ -164,8 +184,8 @@ class PairingError(Exception):
     """An actionable pairing error with no private data."""
 
 
-def bluetooth_key(machine):
-    return (machine.ble_auth_token or "").strip(" \t\r\n\x00")
+def bluetooth_key(value):
+    return (value or "").strip(" \t\r\n\x00")
 
 
 async def account_token(device):
@@ -217,14 +237,14 @@ async def account_token(device):
             if len(matches) != 1:
                 raise PairingError("No unique match for this Micra. Check the machine linked in the app.")
             machine = matches[0]
-            token = bluetooth_key(machine)
+            token = bluetooth_key(machine.ble_auth_token)
             if not token:
                 stage = "Machine settings"
                 print("Micra matched. Checking its settings for a Bluetooth key.")
                 settings = await cloud.get_thing_settings(machine.serial_number)
                 if settings.serial_number.casefold() != serial:
                     raise PairingError("Machine settings do not match the selected Micra.")
-                token = bluetooth_key(settings)
+                token = bluetooth_key(settings.ble_auth_token)
             if not token:
                 raise PairingError("No Bluetooth key in the machine list or settings. "
                                    "Check Bluetooth setup in the La Marzocco app.")
@@ -255,7 +275,7 @@ async def pair(address, account=False):
         token = await account_token(device)
     else:
         input("Put your Micra in pairing mode. Press Return when ready, or Ctrl-C to cancel. ")
-        token = (await Client.read_token(device)).strip("\x00")
+        token = bluetooth_key(await Client.read_token(device))
         if not token:
             raise PairingError("Micra returned no pairing key. Retry in pairing mode or "
                                "use pair --account with the same address.")
@@ -267,48 +287,54 @@ async def pair(address, account=False):
     finally:
         await client.disconnect()
     CONFIG.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode="w", dir=CONFIG.parent, delete=False) as f:
-        json.dump({"address": device.address, "token": token}, f)
-    os.replace(f.name, CONFIG)
-    print("Paired. Run 'python shotface.py probe' to check automatic timing.")
+    with tempfile.TemporaryDirectory(dir=CONFIG.parent) as staging:
+        pending = Path(staging) / CONFIG.name
+        pending.touch(mode=0o600, exist_ok=False)
+        pending.write_text(json.dumps({"address": device.address, "token": token}))
+        os.replace(pending, CONFIG)
+    print("Paired. Run 'python shotface.py probe' to check the subscription.")
 
 
 async def monitor(panel, config, probe=False):
     while True:
         client = None
+        terminal_status = None
         try:
             device = await select_device(config["address"])
             client = Client(device, config["token"])
             subscribed = await asyncio.wait_for(
                 client.start_shot_counter(panel.shot, panel.connection, panel.telemetry), 45)
             if not subscribed:
-                panel.connection(False, "No shot counter")
+                terminal_status = "No shot counter"
                 print("Shot counter unavailable. Check firmware. Manual timing only.", flush=True)
                 return False
-            print("Shot counter subscribed. Check a normal shot and standby.", flush=True)
+            print("Shot counter subscribed.", flush=True)
             failures = 0
             while client.shot_counter_active:
                 try:
-                    await asyncio.wait_for(refresh(panel, client), 20)
+                    water = await asyncio.wait_for(refresh(panel, client, probe=probe), 20)
                     failures = 0
                 except BluetoothAuthenticationFailed:
                     raise
                 except Exception:
                     failures += 1
-                    if failures >= 3:
+                    if probe or failures >= 3:
                         raise
                     panel.clear_readings()
                     panel.emit()
                 if probe:
+                    if panel.mode is None or not client.shot_counter_active:
+                        print("Machine status unavailable. Check the Bluetooth connection.", flush=True)
+                        return False
                     print("Mode:", panel.mode, "Coffee target:", panel.target,
-                          "Water:", panel.water, flush=True)
+                          "Water:", water, flush=True)
                     return True
                 for _ in range(30):
                     await asyncio.sleep(1)
                     if not client.shot_counter_active:
                         break
         except BluetoothAuthenticationFailed:
-            panel.connection(False, "Pair again")
+            terminal_status = "Pair again"
             print("Pairing rejected. Pair again and restart Shotface.", flush=True)
             return False
         except Exception as exc:
@@ -317,6 +343,9 @@ async def monitor(panel, config, probe=False):
             if client:
                 with suppress(Exception):
                     await asyncio.wait_for(client.disconnect(), 8)
+            # The library can report a generic disconnect during cleanup.
+            if terminal_status:
+                panel.connection(False, terminal_status)
         panel.connection(False, "Offline")
         if probe:
             return False
@@ -360,7 +389,8 @@ def app_for(panel, config=None):
             await task
 
     async def asset(request):
-        return web.FileResponse(WEB / (request.path[1:] or "index.html"))
+        return web.FileResponse(WEB / (request.path[1:] or "index.html"),
+                                headers={"Cache-Control": "no-cache"})
 
     if config:
         app.cleanup_ctx.append(background)

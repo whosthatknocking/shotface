@@ -1,10 +1,9 @@
 import json
 import unittest
 from unittest.mock import AsyncMock, patch
-from types import SimpleNamespace
 
 from aiohttp.test_utils import make_mocked_request
-from pylamarzocco.models import BluetoothBrewingData, BluetoothMachineTelemetry
+from pylamarzocco.models import BluetoothBoilerDetails, BluetoothBrewingData, BluetoothMachineTelemetry
 
 import shotface as sf
 
@@ -36,6 +35,20 @@ class PanelTest(unittest.TestCase):
         self.assertTrue(self.p.snapshot()["cleaning"])
         self.event(BrewingStoppedGroup1Time=55)
         self.assertEqual(self.p.history, [])
+
+    def test_short_run_preserves_the_last_confirmed_shot(self):
+        self.event(BrewingStartedGroup1DoseIndex="1")
+        self.event(BrewingStoppedGroup1Time=28.4)
+        self.event(BrewingStartedGroup1DoseIndex="1")
+        self.t += 1.5
+        self.assertEqual(self.p.snapshot()["elapsed"], 1.5)
+        self.event(FlushStoppedGroup1Time=3.2)
+        self.assertIsNone(self.p.snapshot()["elapsed"])
+        self.assertEqual(self.p.history, [28.4])
+        self.event(BrewingStartedGroup1DoseIndex="1")
+        self.event(BrewingUpdateGroup1Ev=False)
+        self.event(BrewingStoppedGroup1Time=25.1)
+        self.assertEqual(self.p.history, [25.1, 28.4])
 
     def test_standby_and_stale(self):
         self.event(BrewingStartedGroup1DoseIndex="0")
@@ -81,14 +94,48 @@ class IntegrationTest(unittest.IsolatedAsyncioTestCase):
         p = sf.Panel()
         client = AsyncMock()
         client.get_machine_mode.return_value = sf.MachineMode.BREWING_MODE
-        client.get_boilers.return_value = [SimpleNamespace(id=sf.BoilerType.COFFEE,target=93)]
+        client.get_boilers.return_value = [
+            BluetoothBoilerDetails(id=sf.BoilerType.COFFEE, target=93, current=94, is_enabled=True),
+            BluetoothBoilerDetails(id=sf.BoilerType.STEAM, target=128, current=130, is_enabled=True),
+        ]
         client.get_plumbed_in.return_value = False
         client.get_tank_status.return_value = False
-        await sf.refresh(p,client)
-        self.assertEqual((p.water,p.target),("Refill",93))
+        await sf.refresh(p, client)
+        self.assertEqual(p.target, 93)
+        self.assertEqual((p.coffee, p.steam), (94, 130))
+        self.assertNotIn("water", p.snapshot())
+        client.get_plumbed_in.assert_not_awaited()
+        client.get_tank_status.assert_not_awaited()
+        self.assertEqual(await sf.refresh(p, client, probe=True), "Refill")
+        client.get_tank_status.return_value = True
+        self.assertEqual(await sf.refresh(p, client, probe=True), "OK")
         client.get_plumbed_in.return_value = True
-        await sf.refresh(p,client)
-        self.assertEqual(p.water,"Mains")
+        self.assertEqual(await sf.refresh(p, client, probe=True), "Mains")
+        self.assertEqual(client.get_tank_status.await_count, 2)
+        client.get_machine_mode.return_value = sf.MachineMode.STANDBY
+        self.assertIsNone(await sf.refresh(p, client, probe=True))
+        self.assertIsNone(p.target)
+        self.assertIsNone(p.coffee)
+        self.assertIsNone(p.steam)
+        self.assertEqual(client.get_plumbed_in.await_count, 3)
+
+    async def test_initial_boiler_read_respects_live_values_and_disabled_boilers(self):
+        p = sf.Panel()
+        client = AsyncMock()
+        client.get_machine_mode.return_value = sf.MachineMode.BREWING_MODE
+
+        async def read_with_live_update():
+            p.telemetry(BluetoothMachineTelemetry(coffee_boiler_temperature=92.5))
+            return [
+                BluetoothBoilerDetails(id=sf.BoilerType.COFFEE, target=93, current=90, is_enabled=True),
+                BluetoothBoilerDetails(id=sf.BoilerType.STEAM, target=128, current=120, is_enabled=False),
+            ]
+
+        client.get_boilers.side_effect = read_with_live_update
+        await sf.refresh(p, client)
+        self.assertEqual((p.coffee, p.steam, p.target), (92.5, None, 93))
+        p.telemetry(BluetoothMachineTelemetry(steam_boiler_temperature=118))
+        self.assertEqual(p.steam, 118)
 
     async def test_slow_poll_cannot_override_live_events(self):
         p = sf.Panel()
@@ -100,7 +147,7 @@ class IntegrationTest(unittest.IsolatedAsyncioTestCase):
 
         async def slow_boilers():
             p.set_mode(sf.MachineMode.STANDBY)
-            return [SimpleNamespace(id=sf.BoilerType.COFFEE,target=93)]
+            return [BluetoothBoilerDetails(id=sf.BoilerType.COFFEE, target=93, current=94, is_enabled=True)]
 
         client.get_machine_mode.side_effect = slow_read
         await sf.refresh(p, client)
@@ -109,9 +156,27 @@ class IntegrationTest(unittest.IsolatedAsyncioTestCase):
         client.get_machine_mode.side_effect = None
         client.get_machine_mode.return_value = sf.MachineMode.BREWING_MODE
         client.get_boilers.side_effect = slow_boilers
-        await sf.refresh(p, client)
+        self.assertIsNone(await sf.refresh(p, client, probe=True))
         self.assertIsNone(p.target)
-        self.assertIsNone(p.water)
+        self.assertIsNone(p.coffee)
+        client.get_plumbed_in.assert_not_awaited()
+
+    async def test_probe_rejects_failed_status_and_preserves_auth_message(self):
+        panel = sf.Panel()
+        config = dict(address="demo", token="fake")
+        client = AsyncMock()
+        client.shot_counter_active = True
+        client.start_shot_counter.return_value = True
+        client.disconnect.side_effect = lambda: panel.connection(False)
+        with patch.object(sf, "select_device", AsyncMock()), patch.object(sf, "Client", return_value=client):
+            client.get_machine_mode.side_effect = TimeoutError()
+            self.assertFalse(await sf.monitor(panel, config, probe=True))
+            client.get_machine_mode.side_effect = None
+            client.get_machine_mode.return_value = sf.MachineMode.BREWING_MODE
+            client.get_boilers.side_effect = sf.BluetoothAuthenticationFailed()
+            self.assertFalse(await sf.monitor(panel, config, probe=True))
+        self.assertEqual(panel.link, "Pair again")
+        self.assertEqual(client.disconnect.await_count, 2)
 
     async def test_subscription(self):
         p = sf.Panel()

@@ -55,13 +55,22 @@ with sync_playwright() as api:
     # Drive the same rendering path as a Bluetooth subscription.
     page.evaluate('receive({link:"Bluetooth",mode:"StandBy",elapsed:null,history:[]})')
     assert page.is_visible("#time")
+    page.evaluate('receive({link:"Bluetooth",mode:"BrewingMode",elapsed:null,history:[]})')
+    assert not page.is_visible("#sleep")
+    assert page.inner_text("#coffee") == "—" and page.inner_text("#count") == "00"
     page.evaluate('receive({link:"Bluetooth",mode:"BrewingMode",elapsed:18.1,history:[]})')
     assert page.inner_text("#major") == "18"
     assert ":" not in page.inner_text("header")
     page.click("#face")
     assert page.inner_text("#heading").lower() == "brewing"
+    page.evaluate('receive({link:"Bluetooth",mode:"BrewingMode",elapsed:null,history:[]})')
+    assert page.inner_text("#major") == "00"
+    page.click("#recent")
+    assert "No completed shots" in page.inner_text("#records")
     page.evaluate('receive({link:"Bluetooth",mode:"BrewingMode",elapsed:null,history:[28.3]})')
-    assert page.inner_text("#major") == "28"
+    assert "28.3 s" in page.inner_text("#records")
+    page.click("#history")
+    assert page.inner_text("#major") == "28" and page.inner_text("#count") == "01"
     page.click("#recent")
     page.evaluate('receive({link:"Offline",elapsed:null,history:[28.3]})')
     assert not page.is_visible("#history")
@@ -80,7 +89,8 @@ with sync_playwright() as api:
                     break
             except OSError:
                 time.sleep(.1)
-        page.goto(f"http://127.0.0.1:{port}/")
+        response = page.goto(f"http://127.0.0.1:{port}/")
+        assert response.headers["cache-control"] == "no-cache"
         page.get_by_text("Searching · Tap for timer").wait_for()
         page.click("#sleep")
         page.click("#face")

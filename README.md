@@ -18,7 +18,9 @@ The gallery starts in red. The device starts in white and remembers your choice.
 
 The active dial shows the timer and reported boiler temperatures. After an extraction, it shows the last confirmed duration. Manual timing works without a machine. The time of day, date and battery gauge appear on the standby clock when available. A lost link shows connection status because it cannot establish the machine's power state.
 
-Try the [Mac or Linux Bluetooth check](docs/pi.md#check-the-micra-first) before buying hardware. On the [tested Micra](docs/pairing.md#bluetooth-test-results), a Mac paired via [account setup](docs/pi.md#optional-account-setup) after the owner paired the machine again in the official app. The dashboard switched from the standby clock to the timer on wake and showed both boiler temperatures rising. The ESP32 currently requires direct pairing, so a successful account setup on a computer does not confirm the board can pair. Close the computer reader before connecting the display. The machine may allow only one persistent client.
+**Before buying hardware**, try the [Mac or Linux Bluetooth check](docs/pi.md#check-the-micra-first). The [tested Micra](docs/pairing.md#bluetooth-test-results) returned an empty key during direct pairing. The ESP32 currently depends on that method. Account setup works on a computer only. Close the computer reader before connecting the display because the Micra may allow only one persistent client.
+
+On the Mac, [account setup](docs/pi.md#optional-account-setup) succeeded after the owner paired the machine again in the official app. We verified standby, wake, live boiler readings and automatic timer start and reset during a [short run](docs/validation.md#live-timer-check-on-the-mac). Saving a full extraction and testing the physical 1.75C remain open.
 
 ## Quick controls
 
@@ -31,7 +33,7 @@ A new shot wakes a blanked display and takes priority over manual controls.
 ## Other builds
 
 - **M5Stack Core2** · [320 × 240 firmware](firmware/README.md#core2-alternative) and [Core2-only cradle](hardware/core2-cradle.stl).
-- **Raspberry Pi or Mac** · [Setup](docs/pi.md) and [rectangular preview](docs/panel-800.png). Tap Coffee to change units, Steam to see the brew target or Shots to review up to five confirmed extractions. Water status remains available through `shotface.py probe` when the machine is awake. Open `web/index.html` locally and tap the dial to start and stop a simulated shot.
+- **Raspberry Pi or Mac** · [Setup](docs/pi.md) and [rectangular preview](docs/panel-800.png). Tap Coffee to change units, Steam to see the brew target or Shots to review up to five confirmed extractions from the current server session. See [dashboard controls and diagnostics](docs/pi.md#live-dashboard) for details. Open `web/index.html` locally and tap the dial to start and stop a simulated shot.
 
 [Changes for the 1.75C](docs/175c.md) · [Research and validation](docs/validation.md)
 
