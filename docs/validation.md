@@ -39,7 +39,9 @@ The [US website](https://home.lamarzoccousa.com/my-account/) accepts a username 
 
 On December 13, 2026, a separate Mac diagnostic using [Apollo2's Go client](https://github.com/mlsorensen/Apollo2/blob/b7c0658cbae5adedd4fb06bdda921cd5a598f15e/tools/lmtoken/token.go#L238-L265) ran one interactive sign-in without loading Python or pylamarzocco. Registration returned HTTP 200. Sign-in returned HTTP 401. The sanitized log classified the response as a generic authentication error. No device list was requested, no machine command ran and no credentials were cached. The [cloud command reference](https://github.com/zweckj/pylamarzocco/blob/main/docs/cloud_commands.md) describes device commands that require an established session.
 
-Both clients failed at the same stage. This makes a Python-specific issue less likely. It leaves the cause unresolved because both clients use the same cloud service and similar sign-in procedures. The next check is a fresh sign-in through the official machine app with the same account, if it can be done without losing existing access. If app sign-in succeeds, ask La Marzocco support about third-party access and provide the stage, timestamp and HTTP status only. Avoid repeated attempts, machine resets and changes to Wi-Fi. The Go diagnostic is separate from the project and adds no runtime dependency.
+The official machine app also rejected the website credentials. Social sign-in worked. This makes a sign-in method mismatch the likely explanation for both 401 responses. Neither test client supports social sign-in. [Home Assistant documents the same limitation](https://www.home-assistant.io/integrations/lamarzocco/#prerequisites). The Go diagnostic is separate from the project and adds no runtime dependency.
+
+The next check requires an account that can sign in to the official app with a La Marzocco password and see the Micra. [Machine sharing](pi.md#optional-account-setup) is a possible way to test that while keeping the existing owner account. Bluetooth key access for invited accounts remains unverified. The earlier direct Bluetooth pairing failure is a separate open question.
 
 ## Bench checklist
 

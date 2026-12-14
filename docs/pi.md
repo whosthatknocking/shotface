@@ -44,7 +44,7 @@ Enter your app username and password at the prompts. Password input is hidden. K
 
 If account setup stops, check the stage and status in Terminal. **HTTP 401** means the service could not authenticate the request. **HTTP 403** means it denied access. Neither identifies the exact cause. A pending policy notice has a separate message. Review any notices in the official app before retrying. For troubleshooting, share only the stage and status code.
 
-For **Account sign-in failed (HTTP 401)**, check the account email shown in the official machine app. Some clients label the field `username` while expecting an email. If that exact email has already failed, avoid repeated attempts. See the [client comparison and test results](validation.md#account-sign-in-findings). Changing the Micra's Wi-Fi or Bluetooth settings will not fix a cloud sign-in failure.
+For **Account sign-in failed (HTTP 401)**, first confirm how you sign in to the official machine app. If only **Continue with Google** or **Sign in with Apple** works, stop password attempts in Shotface. Entering the same email in the username field cannot start a social sign-in. Keep the existing machine pairing and Wi-Fi settings. See the [client comparison and test results](validation.md#account-sign-in-findings).
 
 Shotface reads the machine mode over Bluetooth before saving the address and pairing key in the same private file as direct pairing. Account credentials and the client registration key are not saved locally. A failed verification leaves any previous pairing intact. After success, run `.venv/bin/python shotface.py probe` and then `.venv/bin/python shotface.py serve`. The computer pairing does not configure the ESP32.
 
