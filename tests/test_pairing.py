@@ -33,6 +33,7 @@ class PairingTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_account_matches_only_selected_machine(self):
         await sf.pair(self.device.address, account=True)
+        self.assertEqual(self.cloud.call_args.kwargs["username"], "test@example.invalid")
         self.cloud.return_value.async_register_client.assert_awaited_once()
         self.client.read_token.assert_not_awaited()
         self.client.assert_called_once_with(self.device, "test-key")
@@ -43,6 +44,13 @@ class PairingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
         for private in ("test-password", "test-key", "example.invalid", "other-key"):
             self.assertNotIn(private, self.output.getvalue())
+
+    async def test_separate_sign_in_username(self):
+        with patch("builtins.input", return_value="  TestUser42  "):
+            await sf.pair(self.device.address, account=True)
+        self.assertEqual(self.cloud.call_args.kwargs["username"], "TestUser42")
+        self.assertNotIn("TestUser42", self.config.read_text())
+        self.assertNotIn("TestUser42", self.output.getvalue())
 
     async def test_unmatched_duplicate_and_empty_keys(self):
         appropriate = Thing(serial_number="MR123456", ble_auth_token="test-key")

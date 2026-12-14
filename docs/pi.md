@@ -30,7 +30,7 @@ Unpaired mode still offers a clock and manual timer. For a simulation, use [the 
 
 ## Optional account setup
 
-This option requires a **La Marzocco email and password**. Apple, Google and email invitation links cannot sign in through this client. Never enter your email provider or social account password. For a forgotten La Marzocco password, use the official app's **Forgot password?** option.
+This option requires the **sign-in username and password for the La Marzocco machine app**. Use an email address if that is how you sign in to the app. A US store account alone does not establish access to the Micra. Apple, Google and email invitation links cannot sign in through this client. Never enter your email provider or social account password. For a forgotten La Marzocco password, use the official app's **Forgot password?** option.
 
 [La Marzocco's invitation guide](https://support-iot.lamarzocco.com/faq/) explains how **Machine Users** shares access. An invited user must sign in or register with the invited email in the official app. Confirm the Micra appears there first. An invitation can grant control of the machine. Only use an address you trust. Whether a shared account receives a Bluetooth key is unverified.
 
@@ -40,7 +40,7 @@ Leave the Micra powered on and close the app. From a private terminal on the com
 .venv/bin/python shotface.py pair --account YOUR_LISTED_ADDRESS
 ```
 
-Enter your La Marzocco email and password at the prompts. Password input is hidden. Keep credentials out of command arguments, chat, files and logs. This option requires internet access during setup. It uses the unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#obtaining-the-bluetooth-token) to register a fresh client, sign in to La Marzocco and list linked devices. Shotface requires one serial number matching the selected Micra's Bluetooth name. If the account has no matching key, check the linked machine in the official app.
+Enter your app username and password at the prompts. Password input is hidden. Keep credentials out of command arguments, chat, files and logs. This option requires internet access during setup. It uses the unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#obtaining-the-bluetooth-token) to register a fresh client, sign in to La Marzocco and list linked devices. If sign-in is rejected, Shotface has not yet checked the machine list. After sign-in, Shotface requires one serial number matching the selected Micra's Bluetooth name. If the account has no matching key, check the linked machine in the official app.
 
 Shotface reads the machine mode over Bluetooth before saving the address and pairing key in the same private file as direct pairing. Account credentials and the client registration key are not saved locally. A failed verification leaves any previous pairing intact. After success, run `.venv/bin/python shotface.py probe` and then `.venv/bin/python shotface.py serve`. The computer pairing does not configure the ESP32.
 

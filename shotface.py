@@ -174,14 +174,14 @@ async def account_token(device):
           "Use a La Marzocco account with a password and access to this Micra.\n"
           "Email invitations share access. They cannot sign you in here.\n"
           "Never enter an Apple, Google or email provider password. Ctrl-C cancels.")
-    email = input("La Marzocco email: ").strip()
+    username = input("La Marzocco sign-in username (email only if used to sign in): ").strip()
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
         try:
             password = getpass.getpass("La Marzocco password (hidden): ")
         except getpass.GetPassWarning:
             raise PairingError("Cannot hide password input. Use a private terminal.") from None
-    if not email or not password:
+    if not username or not password:
         raise PairingError("Sign-in cancelled. Both fields are required.")
 
     # The SDK may include device details in logs for unrecognized account entries.
@@ -191,7 +191,7 @@ async def account_token(device):
     try:
         async with asyncio.timeout(45), ClientSession() as session:
             cloud = LaMarzoccoCloudClient(
-                username=email, password=password, client=session,
+                username=username, password=password, client=session,
                 installation_key=generate_installation_key(str(uuid.uuid4())))
             await cloud.async_register_client()
             stage = "Account sign-in"
@@ -347,7 +347,7 @@ def main():
     pairing = commands.add_parser("pair")
     pairing.add_argument("address")
     pairing.add_argument("--account", action="store_true",
-                         help="sign in once with a La Marzocco email and password for a linked Micra")
+                         help="sign in once with a La Marzocco username and password for a linked Micra")
     commands.add_parser("probe")
     commands.add_parser("serve").add_argument("--port", type=int, default=8743)
     args = parser.parse_args()
