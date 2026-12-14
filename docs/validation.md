@@ -10,7 +10,7 @@ The unofficial [pylamarzocco client](https://github.com/zweckj/pylamarzocco#blue
 
 ## Micra pairing findings
 
-See [Google sign-in and Micra Bluetooth pairing](google-sign-in.md) for the GitHub comparison, the limits of direct pairing and the next checks.
+See [Micra Bluetooth pairing](pairing.md) for the limits of direct pairing and the next checks.
 
 On December 13, 2026, a Mac discovered and connected to a Wi-Fi-connected Linea Micra with gateway 7.5.6 and main board 1.17. Repeated direct pairing attempts returned an empty value, including one immediately after the paddle sequence. No pairing was saved. After account sign-in was resolved, both the machine list and the matching settings record returned no usable Bluetooth key. The shot counter and temperatures remain untested on this machine.
 
@@ -43,7 +43,7 @@ On December 13, 2026, a separate Mac diagnostic using [Apollo2's Go client](http
 
 The official machine app also rejected the website credentials. Social sign-in worked. This makes a sign-in method mismatch the likely explanation for both 401 responses. Neither test client supports social sign-in. [Home Assistant documents the same limitation](https://www.home-assistant.io/integrations/lamarzocco/#prerequisites). The Go diagnostic is separate from the project and adds no runtime dependency.
 
-**Resolution for this account** · The owner reset the La Marzocco app password using the exact email associated with Google sign-in. The Python client then signed in and matched the Micra. One subsequent attempt returned HTTP 401. The final retry signed in and verified the serial against both the list and settings responses. Neither supplied a usable Bluetooth key. No ownership transfer, machine reset or Wi-Fi reconfiguration was performed. See [Bluetooth setup after successful sign-in](google-sign-in.md#bluetooth-setup-after-successful-sign-in).
+**Resolution for this account** · The owner reset the La Marzocco app password using the exact email associated with Google sign-in. The Python client then signed in and matched the Micra. One subsequent attempt returned HTTP 401. The final retry signed in and verified the serial against both the list and settings responses. Neither supplied a usable Bluetooth key. No ownership transfer, machine reset or Wi-Fi reconfiguration was performed. See [next steps for a missing Bluetooth key](pairing.md#next-steps-for-a-missing-bluetooth-key).
 
 ## Bench checklist
 
