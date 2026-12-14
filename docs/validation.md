@@ -35,7 +35,11 @@ The [US website](https://home.lamarzoccousa.com/my-account/) accepts a username 
 | [Strumento](https://github.com/felixrieseberg/strumento/blob/main/src/lm_cloud.cpp#L221-L246) | Its ESP32 firmware [persists the installation identity](https://github.com/felixrieseberg/strumento/blob/main/src/lm_crypto.h#L21-L26) between boots. The [setup screen](https://github.com/felixrieseberg/strumento/blob/main/src/ui.cpp#L653-L654) asks for email. It reports sign-in failures by HTTP status. |
 | [Homebridge La Marzocco](https://github.com/mweiden/homebridge-la-marzocco) | Separate implementation based on pylamarzocco. Its setup involves additional software and storing login details. |
 
-No alternative client was given account credentials during this research. A second client can distinguish a client-specific issue from a shared service issue only if the same account identifier is used. Success with a different identifier alone does not isolate the cause.
+### Independent cloud check
+
+On December 13, 2026, a separate Mac diagnostic using [Apollo2's Go client](https://github.com/mlsorensen/Apollo2/blob/b7c0658cbae5adedd4fb06bdda921cd5a598f15e/tools/lmtoken/token.go#L238-L265) ran one interactive sign-in without loading Python or pylamarzocco. Registration returned HTTP 200. Sign-in returned HTTP 401. The sanitized log classified the response as a generic authentication error. No device list was requested, no machine command ran and no credentials were cached. The [cloud command reference](https://github.com/zweckj/pylamarzocco/blob/main/docs/cloud_commands.md) describes device commands that require an established session.
+
+Both clients failed at the same stage. This makes a Python-specific issue less likely. It leaves the cause unresolved because both clients use the same cloud service and similar sign-in procedures. The next check is a fresh sign-in through the official machine app with the same account, if it can be done without losing existing access. If app sign-in succeeds, ask La Marzocco support about third-party access and provide the stage, timestamp and HTTP status only. Avoid repeated attempts, machine resets and changes to Wi-Fi. The Go diagnostic is separate from the project and adds no runtime dependency.
 
 ## Bench checklist
 
